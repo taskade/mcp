@@ -345,13 +345,13 @@ Every hosted tool declares MCP tool annotations. Claude can run a read-only tool
 
 | Area | Read-only tools | Write tools |
 |---|---|---|
-| Workspaces | `list_spaces`, `list_folders`, `list_media`, `list_templates`, `inspect_space` | `write_file` (Taskade Genesis app source in `app/`) |
-| Automations | `list_automations`, `get_flow_runs` | `run_flow`, `switch_automation`, `edit_automation` |
-| Apps | `app_access` | `app_users` |
+| Workspaces | `list_spaces`, `list_folders`, `list_media`, `list_templates`, `inspect_space`, `learn_taskade` | `write_file` (Taskade Genesis app source in `app/`) |
+| Automations | `list_automations`, `get_flow_runs`, `list_automation_pieces` | `run_flow`, `switch_automation`, `edit_automation`, `create_automation`, `add_automation_step` |
+| Apps | `app_access`, `eve_build_status` | `app_users`, `eve_build` |
 | Projects | `list_projects`, `list_my_projects`, `get_project`, `read_project`, `list_fields`, `list_blocks`, `list_project_members`, `get_share_link` | `create_project`, `create_project_from_template`, `copy_project`, `rename_project`, `set_field`, `complete_project`, `restore_project`, `enable_share_link` |
 | Tasks | `list_tasks` | `create_task`, `update_task`, `complete_task`, `uncomplete_task`, `delete_task`, `move_task`, `set_task_note`, `delete_task_note`, `set_task_date`, `delete_task_date`, `assign_task`, `unassign_task`, `set_task_field_value`, `delete_task_field_value` |
-| AI agents | `list_agents`, `get_agent`, `list_conversations`, `get_conversation` | `create_agent`, `update_agent`, `delete_agent`, `prompt_agent`, `add_knowledge_project`, `remove_knowledge_project`, `add_knowledge_media`, `remove_knowledge_media` |
-| App kits | `list_my_kits` | `publish_kit_version` |
+| AI agents | `list_agents`, `get_agent`, `list_conversations`, `get_conversation` | `create_agent`, `update_agent`, `delete_agent`, `prompt_agent`, `add_knowledge_project`, `remove_knowledge_project`, `add_knowledge_media`, `remove_knowledge_media`, `enable_public_agent_access` |
+| App kits | `list_my_kits`, `search_kits` | `publish_kit_version`, `clone_kit` |
 
 <!-- hosted-tools:end -->
 

@@ -1,7 +1,11 @@
 {
   "server": "https://www.taskade.com/mcp",
-  "count": 58,
+  "count": 67,
   "tools": [
+    {
+      "name": "add_automation_step",
+      "readOnly": false
+    },
     {
       "name": "add_knowledge_media",
       "readOnly": false
@@ -23,6 +27,10 @@
       "readOnly": false
     },
     {
+      "name": "clone_kit",
+      "readOnly": false
+    },
+    {
       "name": "complete_project",
       "readOnly": false
     },
@@ -36,6 +44,10 @@
     },
     {
       "name": "create_agent",
+      "readOnly": false
+    },
+    {
+      "name": "create_automation",
       "readOnly": false
     },
     {
@@ -75,8 +87,20 @@
       "readOnly": false
     },
     {
+      "name": "enable_public_agent_access",
+      "readOnly": false
+    },
+    {
       "name": "enable_share_link",
       "readOnly": false
+    },
+    {
+      "name": "eve_build",
+      "readOnly": false
+    },
+    {
+      "name": "eve_build_status",
+      "readOnly": true
     },
     {
       "name": "get_agent",
@@ -103,7 +127,15 @@
       "readOnly": true
     },
     {
+      "name": "learn_taskade",
+      "readOnly": true
+    },
+    {
       "name": "list_agents",
+      "readOnly": true
+    },
+    {
+      "name": "list_automation_pieces",
       "readOnly": true
     },
     {
@@ -193,6 +225,10 @@
     {
       "name": "run_flow",
       "readOnly": false
+    },
+    {
+      "name": "search_kits",
+      "readOnly": true
     },
     {
       "name": "set_field",
