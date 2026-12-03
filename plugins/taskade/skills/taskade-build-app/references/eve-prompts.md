@@ -1,6 +1,6 @@
 # Write a strong build request for Taskade EVE
 
-Taskade EVE is the AI builder inside Taskade. It turns one request into a running app: projects, agents, knowledge links, automations and the interface, in that order. A new build makes its own app space with its own data. Your job is to write the request, and the user starts the build in Taskade. For a new app, the user opens `https://www.taskade.com/create?prompt=<the request, URL-encoded>`, reads the request, picks the workspace on the build page and starts the build. Percent-encode the whole request, also `&`, `#`, `+`, parentheses and line breaks. Show the request as text too. If the link is longer than 2,000 characters, give the text and `https://www.taskade.com/create`.
+Taskade EVE is the AI builder inside Taskade. It turns one request into a running app: projects, agents, knowledge links, automations and the interface, in that order. A new build makes its own app space with its own data. Your job is to write the request. When the server lists `eve_build`, send the request with it: the user clicks Run on the card in their open Taskade tab, and you follow the build with `eve_build_status` (see step 4 of the skill). Without the tool, the user starts the build in Taskade. For a new app, the user opens `https://www.taskade.com/create?prompt=<the request, URL-encoded>`, reads the request, picks the workspace on the build page and starts the build. Percent-encode the whole request, also `&`, `#`, `+`, parentheses and line breaks. Show the request as text too. If the link is longer than 2,000 characters, give the text and `https://www.taskade.com/create`.
 
 ## Put each part in the request, in this order
 
@@ -44,7 +44,7 @@ Naming a connected app (Gmail, Slack, Google Sheets) is fine. The user connects 
 
 Name the agent's job, who uses it, and the records it must know: "A Dispatcher agent for the office team that answers what is on today, using Jobs and Customers." Do not create the projects or the agent with this server before the build. A new app gets its own space, and it reads only the data of that space. Taskade EVE builds the agent and its knowledge links from the request.
 
-## What happens after the user starts the build
+## What happens after the build starts
 
 - Taskade EVE can ask up to 3 short questions at the start, one time. Tell the user to answer them in the chat.
 - A build uses AI credits from the workspace plan.
