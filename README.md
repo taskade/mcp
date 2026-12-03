@@ -2,7 +2,7 @@
 
 # Taskade MCP Server and Agent Plugin
 
-**Run your [Taskade](https://www.taskade.com/?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) workspace from Claude, ChatGPT, Codex, Cursor or VS Code: plan a project, update tasks, ask an AI agent, run an automation or turn it on or off, and edit a [Taskade Genesis](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) app. New apps and new automations start in Taskade with Taskade EVE.**
+**Run your [Taskade](https://www.taskade.com/?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) workspace from Claude, ChatGPT, Codex, Cursor or VS Code: plan a project, update tasks, ask an AI agent, create or run an automation, copy an App Kit, and edit a [Taskade Genesis](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) app or ask Taskade EVE to build one.**
 
 The hosted server works on every paid Taskade plan. It does not work on the Free plan. [Compare plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Create a Taskade account](https://www.taskade.com/signup?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp)
 
@@ -81,6 +81,7 @@ ChatGPT, Windsurf, a client with no sign-in page, and a client that runs only lo
 [![npm](https://img.shields.io/npm/v/@taskade/mcp-server?style=flat-square&color=FF2D60)](https://www.npmjs.com/package/@taskade/mcp-server)
 [![GitHub stars](https://img.shields.io/github/stars/taskade/mcp?style=flat-square)](https://github.com/taskade/mcp)
 [![License](https://img.shields.io/github/license/taskade/mcp?style=flat-square)](https://github.com/taskade/mcp/blob/main/LICENSE)
+[![taskade/mcp MCP server](https://glama.ai/mcp/servers/taskade/mcp/badges/score.svg)](https://glama.ai/mcp/servers/taskade/mcp)
 
 </div>
 
@@ -95,12 +96,12 @@ Taskade runs the hosted server. This repository does not build it. Most people n
 | **Address or command** | `https://www.taskade.com/mcp` | `npx -y @taskade/mcp-server` |
 | **Sign-in** | OAuth in your browser. A client with no OAuth sends a personal access token in the `Authorization: Bearer` header. | A personal access token in the `TASKADE_API_KEY` environment variable |
 | **Install** | None | Node.js 18 or later. Your client starts the server on your computer over stdio. |
-| **What it can do** | Read and change projects, tasks, custom fields and AI agents. Prompt an agent and attach knowledge to it. Edit the source of a Taskade Genesis app, and read who can use it. Run an automation that starts "When asked", and read its runs. Turn an automation on or off, and change the fields of its steps. Publish a new version of an app kit. | Read and change projects, tasks, custom fields, AI agents and media through REST API v1. Generate an agent from a prompt, turn on public agent access, delete media, prompt an agent, and manage the legacy webhook subscriptions. It cannot edit app source. |
-| **Plan** | Every paid Taskade plan | Any plan. Each tool keeps the access rules of the API call that it makes. |
+| **What it can do** | Read and change projects, tasks, custom fields and AI agents. Prompt an agent, attach knowledge to it, and turn on public access for it. Edit the source of a Taskade Genesis app, and read who can use it. Ask Taskade EVE to build or change an app: you click Run in the open Taskade tab, and the build uses AI credits. Create an automation, which starts Off, and add a step at its end. Run an automation that starts "When asked", and read its runs. Turn an automation on or off, and change the fields of its steps. Find and copy an App Kit, and publish a new version of your own App Kit. | Read and change projects, tasks, custom fields, AI agents and media through REST API v1. Generate an agent from a prompt, turn on public agent access, delete media, prompt an agent, and manage the legacy webhook subscriptions. It cannot edit app source. |
+| **Plan** | Every paid Taskade plan. A Free account can sign in, but the tools cannot reach a Free workspace. | Any plan. Each tool keeps the access rules of the API call that it makes. |
 | **Use it when** | Your client connects to remote servers. This is the case for most clients. | You need a REST API v1 operation that the hosted server does not expose. |
 | **Tool reference** | [Hosted tools](#hosted-tools) | [Local package tools](#local-package-tools) |
 
-To call another MCP server from Taskade, use the [MCP Client connector](https://www.taskade.com/learn/connect/mcp-client-integration) in an automation. It runs on every plan. Help to choose: [Which Taskade MCP do I want?](https://www.taskade.com/docs/mcp/which-mcp)
+To call another MCP server from Taskade, use the [MCP Client connector](https://www.taskade.com/learn/connect/mcp-client-integration) in an automation. It runs on every plan. Help to choose: [Choose a Taskade MCP path](https://www.taskade.com/docs/mcp/choose)
 
 This repository holds:
 
@@ -341,21 +342,28 @@ Full guide: [Hosted Taskade MCP](https://www.taskade.com/docs/mcp/hosted-mcp).
 
 Every hosted tool declares MCP tool annotations. Claude can run a read-only tool without a confirmation, and it asks before a tool that deletes or replaces data.
 
+<!-- hosted-tools:start -->
+
 | Area | Read-only tools | Write tools |
 |---|---|---|
-| Workspaces | `list_spaces`, `list_folders`, `list_media`, `list_templates`, `inspect_space` | `write_file` (Taskade Genesis app source in `app/`) |
-| Automations | `list_automations`, `get_flow_runs` | `run_flow`, `switch_automation`, `edit_automation` |
-| Apps | `app_access` | `app_users` |
+| Workspaces | `list_spaces`, `list_folders`, `list_media`, `list_templates`, `inspect_space`, `learn_taskade` | `write_file` (Taskade Genesis app source in `app/`) |
+| Automations | `list_automations`, `get_flow_runs`, `list_automation_pieces` | `run_flow`, `switch_automation`, `edit_automation`, `create_automation`, `add_automation_step` |
+| Apps | `app_access`, `eve_build_status` | `app_users`, `eve_build` |
 | Projects | `list_projects`, `list_my_projects`, `get_project`, `read_project`, `list_fields`, `list_blocks`, `list_project_members`, `get_share_link` | `create_project`, `create_project_from_template`, `copy_project`, `rename_project`, `set_field`, `complete_project`, `restore_project`, `enable_share_link` |
 | Tasks | `list_tasks` | `create_task`, `update_task`, `complete_task`, `uncomplete_task`, `delete_task`, `move_task`, `set_task_note`, `delete_task_note`, `set_task_date`, `delete_task_date`, `assign_task`, `unassign_task`, `set_task_field_value`, `delete_task_field_value` |
-| AI agents | `list_agents`, `get_agent`, `list_conversations`, `get_conversation` | `create_agent`, `update_agent`, `delete_agent`, `prompt_agent`, `add_knowledge_project`, `remove_knowledge_project`, `add_knowledge_media`, `remove_knowledge_media` |
-| App kits | `list_my_kits` | `publish_kit_version` |
+| AI agents | `list_agents`, `get_agent`, `list_conversations`, `get_conversation` | `create_agent`, `update_agent`, `delete_agent`, `prompt_agent`, `add_knowledge_project`, `remove_knowledge_project`, `add_knowledge_media`, `remove_knowledge_media`, `enable_public_agent_access` |
+| App kits | `list_my_kits`, `search_kits` | `publish_kit_version`, `clone_kit` |
+
+<!-- hosted-tools:end -->
 
 - `get_flow_runs`: reads the recent runs of one automation, newest first. Each run has its status and times. A failed run also names the failed step and a short error. It needs edit rights on automations.
 - `switch_automation`: turns one automation On or Off, like its switch in Taskade. The first call changes nothing. It shows how the automation starts, its steps, and what it spends or sends. A second call with `confirm: true` makes the change and returns an `undo` call. It needs edit rights on automations.
 - `edit_automation`: reads the steps of one automation, and changes the text, number, date and fixed-choice fields of its existing steps. It shows a preview first, applies the change only with `confirm: true`, and returns an `undo` call. A field that can hold a secret reads only as "set" or "not set". It needs edit rights on automations.
 - `app_access`: reads who can read, add and change the data of each list of an app. It returns no rows. Anyone who can edit the app can use it.
 - `app_users`: lists the accounts of an app, and sets its sign-up mode (open to anyone, or by invitation) after a preview that you confirm. Only the workspace owner can use it.
+- `list_automation_pieces`: lists the integrations that `create_automation` and `add_automation_step` can use, with their starts, steps and fields.
+- `search_kits` and `clone_kit`: `search_kits` finds App Kits in the [Taskade App Factory](https://www.taskade.com/apps?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp). `clone_kit` copies one into a workspace as a new app. It cannot copy a paid kit until you buy it on its kit page.
+- `learn_taskade`: returns fixed guides on how the parts of a workspace fit together, with step-by-step recipes. It reads no workspace data.
 
 The server also serves the resource `taskade://getting-started`, a short guide for the model. Taskade adds tools over time, and your client shows the current list after it connects. Each tool is described in [the MCP toolset](https://www.taskade.com/docs/mcp/hosted-mcp#the-mcp-toolset).
 
@@ -371,6 +379,9 @@ Each tool below changes data or acts outside the workspace, so your AI app can a
 | `edit_automation` | Replaces the field values of the steps. The next run uses the new values. |
 | `write_file` | Changes or deletes a file of the app. On a live app, it starts a new build, and the app publishes it by default. |
 | `publish_kit_version` | Adds a kit version. People who add the kit from now on get it. People who added it before keep their copy. From the second version on, buyers get an email, at most once a day. Only the newest 20 versions keep their saved copy. |
+| `eve_build` | Sends your request to Taskade EVE in the open Taskade tab. Nothing runs until you click Run. Then Taskade EVE can change the app, its projects, agents and automations, and each run uses AI credits. |
+| `clone_kit` | Adds a copy of an App Kit as a new app. The copy turns on each finished automation of the kit that starts on a schedule or on a Taskade event, so its AI steps can use credits. |
+| `enable_public_agent_access` | Puts the agent on a public link. Anyone with the link can chat with the agent, and each chat uses AI credits of the workspace. You turn it off in the Share menu of the agent in Taskade. |
 | `delete_task` | Removes the task and every task under it. The hosted server cannot bring it back. |
 | `delete_agent`, `delete_task_note`, `delete_task_date`, `delete_task_field_value` | Removes the item. |
 
@@ -465,7 +476,7 @@ If the problem continues, open an [issue](https://github.com/taskade/mcp/issues)
 
 ## Local package (stdio)
 
-Use the local package when you need a REST API v1 operation that the hosted server does not expose. Examples are generate an agent from a prompt, turn on public agent access, delete media, and the legacy webhook subscription tools (`subscribeWebhook`, `unsubscribeWebhook`). The package runs on your computer with `npx` and needs Node.js 18 or later. It calls the Taskade public API over the network with a personal access token. It does not edit Taskade Genesis app source. Guide: [Workspace MCP](https://www.taskade.com/docs/mcp/workspace-mcp).
+Use the local package when you need a REST API v1 operation that the hosted server does not expose. Examples are generate an agent from a prompt, delete media, and the legacy webhook subscription tools (`subscribeWebhook`, `unsubscribeWebhook`). The package runs on your computer with `npx` and needs Node.js 18 or later. It calls the Taskade public API over the network with a personal access token. It does not edit Taskade Genesis app source. Guide: [Local Taskade MCP server](https://www.taskade.com/docs/mcp/local).
 
 ### 1. Get your API key
 
@@ -591,7 +602,7 @@ The npm package runs over stdio only. For a client that connects over HTTP, use 
 
 ## Local package tools
 
-The local package has its own tool names. They map to the Taskade public API v1 and v2. The [Workspace MCP](https://www.taskade.com/docs/mcp/workspace-mcp#full-tool-reference) guide has the same list.
+The local package has its own tool names. They map to the Taskade public API v1 and v2. The [Local Taskade MCP server](https://www.taskade.com/docs/mcp/local#full-tool-reference) guide has the same list.
 
 ### Workspaces
 
@@ -934,7 +945,7 @@ Works with any OpenAPI 3.0+ spec. Generate MCP tools for your own APIs in minute
 - Templates: [taskade.com/templates](https://www.taskade.com/templates?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp)
 - Docs: [taskade.com/docs](https://www.taskade.com/docs?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [docs.taskade.com](https://docs.taskade.com)
 - **Hosted MCP guide:** [taskade.com/docs/mcp/hosted-mcp](https://www.taskade.com/docs/mcp/hosted-mcp?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp)
-- **Workspace MCP guide (local package):** [taskade.com/docs/mcp/workspace-mcp](https://www.taskade.com/docs/mcp/workspace-mcp?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp)
+- **Local Taskade MCP server guide:** [taskade.com/docs/mcp/local](https://www.taskade.com/docs/mcp/local?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp)
 - Blog: [taskade.com/blog](https://www.taskade.com/blog?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp)
 
 ---
