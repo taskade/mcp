@@ -18,6 +18,9 @@ function exitWith(message: string): never {
   process.exit(1);
 }
 
+// A shorter key is refused before any request, and the refusal holds no key.
+const MIN_KEY_LENGTH = 10;
+
 // Removes the whitespace around the key. `fail` gets the message for a missing or short key.
 function validateAccessToken(token: string | undefined, fail: (message: string) => never): string {
   if (!token) {
@@ -36,7 +39,7 @@ function validateAccessToken(token: string | undefined, fail: (message: string) 
     fail('ERROR: TASKADE_API_KEY is empty. Please provide a valid token.');
   }
 
-  if (trimmedToken.length < 10) {
+  if (trimmedToken.length < MIN_KEY_LENGTH) {
     fail(
       'ERROR: TASKADE_API_KEY appears to be invalid (too short).\n' +
         'Please verify your token at: https://www.taskade.com/settings/api',
@@ -65,10 +68,11 @@ async function answerWithError(text: string): Promise<void> {
   await transport.start();
 }
 
-// Cuts the key out of a text, so that no unexpected error shows it.
+// Cuts the key out of a text, so that no error shows it. A key under MIN_KEY_LENGTH stops the
+// package before any request, so a cut of it can only change the words of the refusal.
 function withoutKey(text: string): string {
   const key = process.env.TASKADE_API_KEY?.trim();
-  return key ? text.split(key).join('<TASKADE_API_KEY>') : text;
+  return key && key.length >= MIN_KEY_LENGTH ? text.split(key).join('<TASKADE_API_KEY>') : text;
 }
 
 function throwError(message: string): never {
@@ -99,9 +103,11 @@ async function main() {
     url = hostedServerUrl(process.env.TASKADE_MCP_URL);
     server = await createProxyServer(hostedServerTransport(url, accessToken));
   } catch (error) {
+    // The prefix marks a message of this package. The key is cut out of every message anyway,
+    // so an error from another module with the same prefix cannot show it.
     const message =
       error instanceof Error && error.message.startsWith('ERROR: ')
-        ? error.message
+        ? withoutKey(error.message)
         : `ERROR: The local package could not start: ${withoutKey(String(error))}`;
     console.error(message);
     await answerWithError(message);
@@ -117,7 +123,7 @@ async function main() {
 
 main().catch((error) => {
   if (error instanceof Error && error.message.startsWith('ERROR: ')) {
-    console.error(error.message);
+    console.error(withoutKey(error.message));
   } else {
     console.error('Fatal error in main():', withoutKey(inspect(error)));
   }

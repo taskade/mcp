@@ -8,7 +8,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { McpError, ResultSchema } from '@modelcontextprotocol/sdk/types.js';
+import { ErrorCode, McpError, ResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -276,6 +276,9 @@ describe('the stdio proxy to the hosted server', () => {
       client.readResource({ uri: 'taskade://missing' }).catch((error: unknown) => error);
     const viaProxy = await readMissing(proxy);
     const viaDirect = await readMissing(direct);
+    // The hosted code is not the generic internal error, so an equal code proves that the
+    // proxy kept it. The SDK serializes the numeric `code` of any error that a handler throws.
+    expect((viaDirect as { code: number }).code).not.toBe(ErrorCode.InternalError);
     expect(viaProxy).toMatchObject({ code: (viaDirect as { code: number }).code });
     // The text equals the text of a direct connection. The proxy adds no second prefix.
     expect((viaProxy as Error).message).toBe((viaDirect as Error).message);
