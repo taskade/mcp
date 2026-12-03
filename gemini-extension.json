@@ -1,6 +1,6 @@
 {
   "name": "taskade",
-  "version": "0.7.0",
+  "version": "0.7.2",
   "mcpServers": {
     "taskade": { "httpUrl": "https://www.taskade.com/mcp" }
   }
