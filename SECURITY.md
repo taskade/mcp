@@ -55,7 +55,11 @@ credential immediately), then remove it from history and notify a maintainer. Se
 ## Privacy
 
 Taskade's data practices are described in the [Taskade Privacy Policy](https://www.taskade.com/privacy).
-The MCP server sends requests only to the Taskade public API (`https://www.taskade.com/api/v1` and `https://www.taskade.com/api/v2`)
-using the token you provide; it does not send your data to other third-party services. (In
+By default, the local package sends the token you provide and each request to the hosted Taskade MCP
+server (`https://www.taskade.com/mcp`). With `--legacy`, it sends requests to the Taskade public API
+(`https://www.taskade.com/api/v1` and `https://www.taskade.com/api/v2`) with that token.
+`TASKADE_MCP_URL` can point the default mode at a mock for a test. It accepts only an address on
+`https://www.taskade.com`, `127.0.0.1`, `localhost` or `[::1]`. The package does not send your data
+to other third-party services. (In
 HTTP/SSE mode the token travels in the request URL, where a proxy or server can log it and a
 network observer can read it. Only the source dev script has that mode. The published package uses stdio.)
