@@ -95,8 +95,8 @@ Taskade runs the hosted server. This repository does not build it. Most people n
 | **Address or command** | `https://www.taskade.com/mcp` | `npx -y @taskade/mcp-server` |
 | **Sign-in** | OAuth in your browser. A client with no OAuth sends a personal access token in the `Authorization: Bearer` header. | A personal access token in the `TASKADE_API_KEY` environment variable |
 | **Install** | None | Node.js 18 or later. Your client starts the server on your computer over stdio. |
-| **What it can do** | Read and change projects, tasks, custom fields and AI agents. Prompt an agent and attach knowledge to it. Edit the source of a Taskade Genesis app, and read who can use it. Run an automation that starts "When asked", and read its runs. Turn an automation on or off, and change the fields of its steps. Publish a new version of an app kit. | By default, the same as the hosted server: the package forwards each request to `https://www.taskade.com/mcp`. With `--legacy`, the tools of version 0.2: read and change projects, tasks, custom fields, AI agents and media through REST API v1, generate an agent from a prompt, turn on public agent access, delete media, prompt an agent, and manage the legacy webhook subscriptions. |
-| **Plan** | Every paid Taskade plan | By default, every paid Taskade plan, as the hosted server. With `--legacy`, any plan. Each legacy tool keeps the access rules of the API call that it makes. |
+| **What it can do** | Read and change projects, tasks, custom fields and AI agents. Prompt an agent, attach knowledge to it, and turn on public access for it. Edit the source of a Taskade Genesis app, and read who can use it. Ask Taskade EVE to build or change an app: you click Run in the open Taskade tab, and the build uses AI credits. Create an automation, which starts Off, and add a step at its end. Run an automation that starts "When asked", and read its runs. Turn an automation on or off, and change the fields of its steps. Find and copy an App Kit, and publish a new version of your own App Kit. | By default, the same as the hosted server: the package forwards each request to `https://www.taskade.com/mcp`. With `--legacy`, the tools of version 0.2: read and change projects, tasks, custom fields, AI agents and media through REST API v1, generate an agent from a prompt, turn on public agent access, delete media, prompt an agent, and manage the legacy webhook subscriptions. |
+| **Plan** | Every paid Taskade plan. A Free account can sign in, but the tools cannot reach a Free workspace. | By default, every paid Taskade plan, as the hosted server. With `--legacy`, any plan. Each legacy tool keeps the access rules of the API call that it makes. |
 | **Use it when** | Your client connects to remote servers. This is the case for most clients. | Your client runs only local stdio servers, or you need a REST API v1 operation of legacy mode. |
 | **Tool reference** | [Hosted tools](#hosted-tools) | [Hosted tools](#hosted-tools). With `--legacy`: [Local package tools](#local-package-tools) |
 
@@ -440,7 +440,7 @@ Clients (read only):
 | The OAuth sign-in starts again and again | The browser is signed in to another Taskade account, or the stored credential is old. | Sign in to the right Taskade account in your browser. Remove the Taskade server from the client, then add it again. |
 | Claude shows "Authorization with the MCP server failed" | The connector sign-in failed. | Remove the connector, add it again, and sign in to the correct Taskade account. |
 | The local package stops with `TASKADE_API_KEY environment variable is not set.` or `TASKADE_API_KEY appears to be invalid (too short).` | The client did not pass a token to the local package. | Create a token in [Settings > API](https://www.taskade.com/settings/api), and set `TASKADE_API_KEY` in the `env` block of the client config. |
-| The local package stops with `The Taskade MCP server refused TASKADE_API_KEY (HTTP 401).` | By default, the local package forwards to the hosted server, and the hosted server refused the token. The token is wrong or revoked. | Create a new token in [Settings > API](https://www.taskade.com/settings/api), and update `TASKADE_API_KEY`. On the Free plan, start the package with `--legacy`. |
+| The local package stops with `The Taskade MCP server refused TASKADE_API_KEY (HTTP 401).` | By default, the local package forwards to the hosted server, and the hosted server refused the token. The token is wrong or revoked. The plan does not cause a 401. A token of a Free account signs in, and each workspace tool then answers that the workspace needs a paid plan. | Create a new token in [Settings > API](https://www.taskade.com/settings/api), and update `TASKADE_API_KEY`. |
 | The local package stops with `The local package cannot reach the Taskade MCP server` | In the default mode, the package connects to the hosted server when it starts. The network is down, or the server answered with an HTTP error. | Check the network, then restart the server from your client. Legacy mode (`--legacy`) starts without the hosted server. |
 | The local package stops with `TASKADE_API_KEY holds a control character` | The package removes the spaces, tabs and line breaks around the token. A control character is still in the token, for example a line break inside it, often from a copy and paste. | Copy the token again, and paste it on one line. |
 
@@ -470,16 +470,16 @@ If the problem continues, open an [issue](https://github.com/taskade/mcp/issues)
 
 ## Local package (stdio)
 
-The local package runs on your computer with `npx` and needs Node.js 18 or later. It reads a personal access token from `TASKADE_API_KEY`. Guide: [Workspace MCP](https://www.taskade.com/docs/mcp/workspace-mcp).
+The local package runs on your computer with `npx` and needs Node.js 18 or later. It reads a personal access token from `TASKADE_API_KEY`. Guide: [Local Taskade MCP server](https://www.taskade.com/docs/mcp/local).
 
 The package has two modes:
 
 | Mode | Start | What it serves | Plan |
 |---|---|---|---|
-| Default | `npx -y @taskade/mcp-server` | The [hosted tools](#hosted-tools). The package connects to `https://www.taskade.com/mcp` with your token as a Bearer token, and forwards each request. Tool names, schemas, results and errors are the ones of the hosted server. | Every paid Taskade plan. The hosted server does not work on the Free plan. |
+| Default | `npx -y @taskade/mcp-server` | The [hosted tools](#hosted-tools). The package connects to `https://www.taskade.com/mcp` with your token as a Bearer token, and forwards each request. Tool names, schemas, results and errors are the ones of the hosted server. | Every paid Taskade plan. A Free account can sign in, but the tools cannot reach a Free workspace. |
 | Legacy | `npx -y @taskade/mcp-server --legacy`, or `TASKADE_MCP_LEGACY=1` | The [local package tools](#local-package-tools) of version 0.2, which call REST API v1 and v2. | Any plan |
 
-Use legacy mode when you need a REST API v1 operation that the hosted server does not expose. Examples are generate an agent from a prompt, turn on public agent access, delete media, and the legacy webhook subscription tools (`subscribeWebhook`, `unsubscribeWebhook`). Use it also on the Free plan. Legacy mode stays for one major version. Then it goes away.
+Use legacy mode when you need a REST API v1 operation that the hosted server does not expose. Examples are generate an agent from a prompt, delete media, and the legacy webhook subscription tools (`subscribeWebhook`, `unsubscribeWebhook`). Use it also on the Free plan. Legacy mode stays for one major version. Then it goes away.
 
 At each start in the default mode, the package writes one line about `--legacy` to stderr. It also adds one sentence about `--legacy` after the instructions of the hosted server, so the model can tell you about legacy mode.
 
@@ -641,7 +641,7 @@ The npm package runs over stdio only. For a client that connects over HTTP, use 
 
 ## Local package tools
 
-The local package serves these tools in legacy mode only (`--legacy` or `TASKADE_MCP_LEGACY=1`). They map to the Taskade public API v1 and v2. In the default mode, the package serves the [hosted tools](#hosted-tools). The [Workspace MCP](https://www.taskade.com/docs/mcp/workspace-mcp#full-tool-reference) guide has the same list.
+The local package serves these tools in legacy mode only (`--legacy` or `TASKADE_MCP_LEGACY=1`). They map to the Taskade public API v1 and v2. In the default mode, the package serves the [hosted tools](#hosted-tools). The [Local Taskade MCP server](https://www.taskade.com/docs/mcp/local#full-tool-reference) guide has the same list.
 
 ### Workspaces
 

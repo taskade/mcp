@@ -57,14 +57,15 @@ export function hostedServerUrl(value: string | undefined): URL {
   );
 }
 
+// The hosted server answers 401 only for the token. A token of a Free account signs in, and
+// each workspace tool then refuses with the plan rule. So this message does not name --legacy.
 const UNAUTHORIZED_MESSAGE =
   'ERROR: The Taskade MCP server refused TASKADE_API_KEY (HTTP 401).\n\n' +
-  'To fix this:\n' +
+  'The token is wrong or revoked. To fix this:\n' +
   '1. Create a personal access token at: https://www.taskade.com/settings/api\n' +
   '2. Set it in the TASKADE_API_KEY environment variable.\n\n' +
-  'The hosted server works on every paid Taskade plan. It does not work on the Free plan.\n' +
-  'To use the tools of version 0.2 with any plan, start the package with --legacy,\n' +
-  'or set TASKADE_MCP_LEGACY=1.\n';
+  'The plan does not cause a 401. A token of a Free account signs in, and each\n' +
+  'workspace tool then answers that the workspace needs a paid plan.\n';
 
 function unreachableMessage(error: StreamableHTTPError | TypeError): string {
   const cause = (error as { cause?: { code?: unknown } }).cause?.code;

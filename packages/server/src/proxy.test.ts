@@ -341,9 +341,11 @@ describe('the stdio proxy to the hosted server', () => {
     expect(error).toBeInstanceOf(Error);
     const message = (error as Error).message;
     expect(message).toContain('https://www.taskade.com/settings/api');
-    expect(message).toContain('paid Taskade plan');
-    expect(message).toContain('--legacy');
-    expect(message).toContain('TASKADE_MCP_LEGACY=1');
+    expect(message).toContain('The token is wrong or revoked.');
+    // A Free account gets no 401, so the message does not send the user to legacy mode.
+    expect(message).toContain('The plan does not cause a 401.');
+    expect(message).not.toContain('--legacy');
+    expect(message).not.toContain('TASKADE_MCP_LEGACY');
     expect(message).not.toContain(TOKEN);
     expect(mock.headers).toHaveLength(1);
   });
@@ -402,7 +404,9 @@ describe('the stdio proxy to the hosted server', () => {
 
     expect(String((error as Error).message)).toContain('https://www.taskade.com/settings/api');
     expect(String((error as Error).message)).not.toContain(TOKEN);
-    expect(stderr.join('\n')).toContain('--legacy');
+    // The message goes to stderr once, and it does not name legacy mode.
+    expect(stderr.filter((line) => line.includes('(HTTP 401)'))).toHaveLength(1);
+    expect(stderr.join('\n')).not.toContain('--legacy');
   });
 });
 
@@ -528,12 +532,13 @@ describe('the command line entry point', () => {
 
     expect(code).toBe(1);
     expect(stderr).toContain('https://www.taskade.com/settings/api');
-    expect(stderr).toContain('--legacy');
-    // The client also gets the message as the error of its initialize request.
+    expect(stderr).toContain('The plan does not cause a 401.');
+    // The client also gets the message as the error of its initialize request. A Free
+    // account gets no 401, so the message does not send the user to legacy mode.
     const answer = JSON.parse(stdout.trim().split('\n')[0]);
     expect(answer).toMatchObject({ jsonrpc: '2.0', id: 1, error: { code: -32603 } });
     expect(answer.error.message).toContain('https://www.taskade.com/settings/api');
-    expect(answer.error.message).toContain('--legacy');
+    expect(answer.error.message).not.toContain('--legacy');
     expect(`${stdout}${stderr}`).not.toContain('wrong-token-0123456789');
   }, 30_000);
 
