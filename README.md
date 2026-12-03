@@ -142,7 +142,7 @@ Set up Taskade for me. Read and follow https://www.taskade.com/SKILL.md
 
 - **Plan:** MCP access is part of every paid Taskade plan (Starter and up). Sign in once with your Taskade account.
 - **What it does:** the front door connects Taskade, shows what is in your workspace, changes projects, tasks, fields, AI agents and Taskade Genesis app files, and picks the project view that answers a question. The job skills plan a new Taskade Genesis app for Taskade EVE, check and fix an app, fix its first screen, make it safe to share, make your automations work, clone an app kit, turn a spreadsheet into a project or app, back up and publish an app, build and test an AI agent, turn the plan of a code repository into a project, write a status report, and write a Markdown or CSV file for import.
-- **What stays in Taskade:** the plugin cannot build an app or create an automation. For those jobs, it writes the request for Taskade EVE, and you start the build. For a new app, it gives you a link that fills in the request and starts nothing. The hosted server can turn an existing automation On or Off and change the fields of its steps. Each change shows a preview first, and it runs after you confirm. You publish an app, set who can use its data, and connect a domain in Taskade.
+- **What stays in Taskade:** for a new app, the plugin sends the request to Taskade EVE with `eve_build`, and you click Run in an open Taskade tab to start the build. With no open tab, you get a link that fills in the request and starts nothing. The plugin can create an automation, which starts Off, and add steps at its end. The hosted server can turn an automation On or Off and change the fields of its steps. Each change shows a preview first, and it runs after you confirm. You connect accounts, publish an app, set who can use its data, and connect a domain in Taskade.
 
 | Host | Install |
 |---|---|
@@ -380,8 +380,8 @@ Each tool below changes data or acts outside the workspace, so your AI app can a
 
 ### What stays in Taskade
 
-- **A new app.** The hosted server cannot build a new Taskade Genesis app. Your agent writes the request, and you start the build in Taskade with Taskade EVE.
-- **A new automation.** The hosted server cannot create an automation, add or remove its steps, or connect an account to it. Taskade EVE does that inside Taskade. The server can turn an existing automation On or Off and change the fields of its steps, each time after a preview that you confirm.
+- **A new app.** The hosted server does not build an app itself. `eve_build` sends the request to Taskade EVE, and you click Run in an open Taskade tab. `eve_build_status` reports the progress.
+- **Parts of an automation.** `create_automation` creates an automation that starts Off, and `add_automation_step` adds a step at the end of an automation that is Off. The hosted server cannot remove a step, add a branch, loop, filter, wait or approval step, or connect an account. Taskade EVE does that inside Taskade. The server can turn an existing automation On or Off and change the fields of its steps, each time after a preview that you confirm.
 - **Publishing and access.** You publish an app that is not live yet, and you set who can use the data of each list, in Taskade. The server reads those settings with `app_access`.
 - **Media uploads.** Upload a file with the REST API or the Action API.
 

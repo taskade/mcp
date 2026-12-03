@@ -1,4 +1,4 @@
-<!-- Generated from taskade/skills version 0.7.0 by scripts/sync-mcp.sh. Edit the plugin in taskade/skills, not here. -->
+<!-- Generated from taskade/skills version 0.7.2 by scripts/sync-mcp.sh. Edit the plugin in taskade/skills, not here. -->
 
 # Taskade
 
@@ -48,7 +48,7 @@ The plugin runs no code of its own. Tool calls go only to `https://www.taskade.c
 
 ## What you do in Taskade
 
-Taskade EVE builds an app, creates an automation, and adds or removes its steps inside Taskade. The plugin writes the request for Taskade EVE, and for a new app it gives you a link that fills in the request and starts nothing. You publish an app, choose who can use it, turn an automation On or Off (or let the skills do it with your yes), and connect a domain in Taskade. Taskade EVE can propose who can use the app.
+Taskade EVE builds an app inside Taskade, and makes the automation changes that the tools cannot make. When the server lists the tools, the plugin also copies an app kit, creates an automation Off and adds a step at its end. The plugin writes the request for Taskade EVE, and for a new app it gives you a link that fills in the request and starts nothing. You publish an app, choose who can use it, turn an automation On or Off (or let the skills do it with your yes), and connect a domain in Taskade. Taskade EVE can propose who can use the app.
 
 ## Links
 
