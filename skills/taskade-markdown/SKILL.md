@@ -71,6 +71,8 @@ The **Import with AI** tab also takes `.md` files and **Paste Text & Markdown**.
 
 ## Known problems
 
+Before you call `create_project`, read `references/formats.md`. It gives a WRONG and a CORRECT example for each rule of `create_project`, and a checklist.
+
 - With `create_project`, lines next to each other join into one row. A paste makes each line its own row. Use list items to be safe.
 - Do not wrap the file in a ```` ```markdown ```` fence. Paste and `create_project` turn each line of the fence into a plain row.
 - Copy raw text, not a rendered preview. Taskade reads formatted text as HTML, not as Markdown.
