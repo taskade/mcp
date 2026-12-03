@@ -11,8 +11,8 @@ A client that connects to remote servers needs no install: it can use `https://w
 > 📖 **Full documentation lives in the canonical sources — this package README is intentionally a stub to avoid drift.**
 
 - **Setup for each client and the tool reference:** [taskade/mcp README](https://github.com/taskade/mcp#local-package-stdio)
-- **Workspace MCP guide:** [taskade.com/docs/mcp/workspace-mcp](https://www.taskade.com/docs/mcp/workspace-mcp)
-- **Which Taskade MCP do I want?** [taskade.com/docs/mcp/which-mcp](https://www.taskade.com/docs/mcp/which-mcp)
+- **Local Taskade MCP server guide:** [taskade.com/docs/mcp/local](https://www.taskade.com/docs/mcp/local)
+- **Choose a Taskade MCP path:** [taskade.com/docs/mcp/choose](https://www.taskade.com/docs/mcp/choose)
 
 ## Quick start
 
