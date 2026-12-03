@@ -13,7 +13,7 @@
       "interface": {
         "displayName": "Taskade",
         "shortDescription": "Plan, check and fix apps, projects and agents",
-        "longDescription": "Plan a new Taskade Genesis app, check and fix your apps, fix the first screen, make an app safe to share, make your automations work, clone an app kit, turn a spreadsheet into an app, back up and publish an app, build and test an AI agent, turn the plan of a code repository into a project, and get a status report on your projects and automations. Sign in with your Taskade account. The plugin cannot build an app or create an automation. It writes the request for Taskade EVE, the builder inside Taskade, and you start the build. It changes a step setting or turns an automation on or off only after your yes. You publish an app in Taskade.",
+        "longDescription": "Plan a new Taskade Genesis app, check and fix your apps, fix the first screen, make an app safe to share, make your automations work, clone an app kit, turn a spreadsheet into an app, back up and publish an app, build and test an AI agent, turn the plan of a code repository into a project, and get a status report on your projects and automations. Sign in with your Taskade account. The plugin can copy an app kit, create an automation that starts Off and add steps to it, and send a build request to Taskade EVE, the builder inside Taskade. You click Run in Taskade to start the build. It changes a step setting or turns an automation on or off only after your yes. You publish an app in Taskade.",
         "developerName": "Taskade",
         "category": "Productivity",
         "capabilities": ["Read", "Write"],
@@ -24,7 +24,7 @@
         "privacyPolicyURL": "https://www.taskade.com/privacy",
         "termsOfServiceURL": "https://www.taskade.com/terms",
         "defaultPrompt": [
-          "Plan a client portal app in Taskade and give me the build link for Taskade EVE",
+          "Plan a client portal app in Taskade and send the build to Taskade EVE",
           "Check my Taskade apps and tell me what to fix first",
           "Import this spreadsheet of leads into my Taskade CRM and skip duplicates"
         ]
