@@ -52,7 +52,8 @@ Only for a kit, and only the workspace owner can do it.
 
 - Do not delete the rows that app visitors sent. They are the real records of the owner, and the kit version leaves out the rows that Taskade finds as visitor data.
 - Say the approval sentence and wait for a "yes": "Publish version <n+1> of <kit name>. People who add the kit from now on get the app as it is now. The <installs> people who already added it keep their copy. A paid kit keeps its price. From version 2 on, buyers get one email a day at most."
-- Call `publish_kit_version` once with short notes for buyers. Call it again only for a new release that the user asks for.
+- Call `publish_kit_version` with short notes for buyers. On a newer server, a call without `confirm: true` publishes nothing and returns a preview (the kit, the next version number, the notes and whether buyers get an email) with `confirmWith`, the exact second call. Show the preview. When the user already said yes to this release, or says yes now, send the call in `confirmWith` once. An older server publishes on the first call: if the first answer says that the version is out, make no second call.
+- Make one confirmed call for each release. Call it again only for a new release that the user asks for.
 - Read `list_my_kits` again and make sure that the newest version went up by one.
 - After the publish, report `visitorDataStrip` to the owner: the lists that ship without the rows that app visitors added, and the count of rows left out.
 
