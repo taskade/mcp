@@ -75,7 +75,7 @@ export const prepareToolCallOperation = (
       queryParams[key] = value;
     } else if (pathParamKeys.has(key)) {
       pathParams[key] = value;
-    } else {
+    } else if (value !== undefined) {
       body[key] = value;
     }
   }
@@ -144,7 +144,31 @@ export class OpenAPIToolRuntimeConfig {
       );
     }
 
-    return await response.json();
+    if (response.status === 204 || response.status === 205) {
+      return null;
+    }
+
+    if (typeof response.text !== 'function') {
+      return await response.json();
+    }
+
+    const text = await response.text();
+    if (text.trim() === '') {
+      return null;
+    }
+
+    try {
+      return JSON.parse(text);
+    } catch (error) {
+      const contentType =
+        typeof response.headers?.get === 'function'
+          ? response.headers.get('content-type')
+          : response.headers?.['content-type'];
+      if (typeof contentType === 'string' && !/\bjson\b/i.test(contentType)) {
+        return text;
+      }
+      throw error;
+    }
   }
 
   async executeToolCall(operation: ToolCallOpenApiOperation): Promise<CallToolResult> {
@@ -184,7 +208,7 @@ export class OpenAPIToolRuntimeConfig {
       content: [
         {
           type: 'text',
-          text: JSON.stringify(response),
+          text: JSON.stringify(response) ?? 'null',
         },
       ],
     };

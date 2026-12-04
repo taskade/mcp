@@ -37,6 +37,33 @@ describe('prepareToolCallOperation', () => {
     expect(result.body).toBeUndefined();
     expect(result.headers['Content-Type']).toBeUndefined();
   });
+
+  it('skips undefined optional input keys instead of sending an empty JSON body', () => {
+    const result = prepareToolCallOperation({
+      name: 'projectGet',
+      path: '/projects/{projectId}',
+      method: 'GET',
+      input: { projectId: 'p1', optionalFilter: undefined },
+      pathParamKeys: ['projectId'],
+      queryParamKeys: [],
+    });
+
+    expect(result.url).toBe('/projects/p1');
+    expect(result.body).toBeUndefined();
+    expect(result.headers['Content-Type']).toBeUndefined();
+    expect(result.headers['Accept']).toBeUndefined();
+  });
+
+  it('keeps explicit null values in the JSON body', () => {
+    const result = prepareToolCallOperation({
+      name: 'createTask',
+      path: '/createTask',
+      method: 'POST',
+      input: { taskId: null, optionalNote: undefined },
+    });
+
+    expect(JSON.parse(result.body as string)).toEqual({ taskId: null });
+  });
 });
 
 const op: ToolCallOpenApiOperation = {
@@ -63,6 +90,63 @@ describe('OpenAPIToolRuntimeConfig.executeToolCall', () => {
     const result = await config.executeToolCall(op);
     expect(result.isError).toBeFalsy();
     expect(JSON.stringify(result.content)).toContain('hello');
+  });
+
+  it('handles 204 No Content and empty 2xx responses without throwing', async () => {
+    const noContent = new OpenAPIToolRuntimeConfig({
+      url: 'https://example.com',
+      fetch: async () => ({
+        ok: true,
+        status: 204,
+        statusText: 'No Content',
+        json: async () => {
+          throw new SyntaxError('Unexpected end of JSON input');
+        },
+        text: async () => '',
+      }),
+    });
+    const res204 = await noContent.executeToolCall(op);
+    expect(res204.isError).toBeFalsy();
+    expect(res204.content).toEqual([{ type: 'text', text: 'null' }]);
+
+    const empty200 = new OpenAPIToolRuntimeConfig({
+      url: 'https://example.com',
+      fetch: fakeFetch(200, ''),
+    });
+    const resEmpty = await empty200.executeToolCall(op);
+    expect(resEmpty.isError).toBeFalsy();
+    expect(resEmpty.content).toEqual([{ type: 'text', text: 'null' }]);
+  });
+
+  it('returns plain-text 2xx responses when content-type is not JSON', async () => {
+    const config = new OpenAPIToolRuntimeConfig({
+      url: 'https://example.com',
+      fetch: async () => ({
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        headers: new Headers({ 'content-type': 'text/plain; charset=utf-8' }),
+        text: async () => 'Accepted',
+      }),
+    });
+    const result = await config.executeToolCall(op);
+    expect(result.isError).toBeFalsy();
+    expect(result.content).toEqual([{ type: 'text', text: '"Accepted"' }]);
+  });
+
+  it('surfaces invalid JSON on 2xx responses when content-type is JSON', async () => {
+    const config = new OpenAPIToolRuntimeConfig({
+      url: 'https://example.com',
+      fetch: async () => ({
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        headers: new Headers({ 'content-type': 'application/json' }),
+        text: async () => '{invalid-json',
+      }),
+    });
+    const result = await config.executeToolCall(op);
+    expect(result.isError).toBe(true);
   });
 
   it('surfaces a 401 as isError instead of a fake success', async () => {
