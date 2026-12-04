@@ -143,7 +143,7 @@ Set up Taskade for me. Read and follow https://www.taskade.com/SKILL.md
 
 - **Plan:** MCP access is part of every paid Taskade plan (Starter and up). Sign in once with your Taskade account.
 - **What it does:** the front door connects Taskade, shows what is in your workspace, changes projects, tasks, fields, AI agents and Taskade Genesis app files, and picks the project view that answers a question. The job skills plan a new Taskade Genesis app for Taskade EVE, check and fix an app, fix its first screen, make it safe to share, make your automations work, clone an app kit, turn a spreadsheet into a project or app, back up and publish an app, build and test an AI agent, turn the plan of a code repository into a project, write a status report, and write a Markdown or CSV file for import.
-- **What stays in Taskade:** for a new app, the plugin sends the request to Taskade EVE with `eve_build`, and you click Run in an open Taskade tab to start the build. With no open tab, you get a link that fills in the request and starts nothing. The plugin can create an automation, which starts Off, and add steps at its end. The hosted server can turn an automation On or Off and change the fields of its steps. Each change shows a preview first, and it runs after you confirm. You connect accounts, publish an app, set who can use its data, and connect a domain in Taskade.
+- **What stays in Taskade:** for a new app, the plugin sends the request to Taskade EVE with `build_app`, and you click Run in an open Taskade tab to start the build. With no open tab, you get a link that fills in the request and starts nothing. The plugin can create an automation, which starts Off, and add steps at its end. The hosted server can turn an automation On or Off and change the fields of its steps. Each change shows a preview first, and it runs after you confirm. You connect accounts, publish an app, set who can use its data, and connect a domain in Taskade.
 
 | Host | Install |
 |---|---|
@@ -348,8 +348,8 @@ Every hosted tool declares MCP tool annotations. Claude can run a read-only tool
 |---|---|---|
 | Workspaces | `list_spaces`, `list_folders`, `list_media`, `list_templates`, `inspect_space`, `learn_taskade` | `write_file` (Taskade Genesis app source in `app/`) |
 | Automations | `list_automations`, `get_flow_runs`, `list_automation_pieces` | `run_flow`, `switch_automation`, `edit_automation`, `create_automation`, `add_automation_step` |
-| Apps | `app_access`, `eve_build_status` | `app_users`, `eve_build` |
-| Projects | `list_projects`, `list_my_projects`, `get_project`, `read_project`, `list_fields`, `list_blocks`, `list_project_members`, `get_share_link` | `create_project`, `create_project_from_template`, `copy_project`, `rename_project`, `set_field`, `complete_project`, `restore_project`, `enable_share_link` |
+| Apps | `app_access`, `get_build` | `app_users`, `build_app`, `set_app_list_private` |
+| Projects | `list_projects`, `list_my_projects`, `get_project`, `read_project`, `list_fields`, `list_blocks`, `list_project_members`, `get_share_link`, `search`, `fetch` | `create_project`, `create_project_from_template`, `copy_project`, `rename_project`, `set_field`, `complete_project`, `restore_project`, `enable_share_link` |
 | Tasks | `list_tasks` | `create_task`, `update_task`, `complete_task`, `uncomplete_task`, `delete_task`, `move_task`, `set_task_note`, `delete_task_note`, `set_task_date`, `delete_task_date`, `assign_task`, `unassign_task`, `set_task_field_value`, `delete_task_field_value` |
 | AI agents | `list_agents`, `get_agent`, `list_conversations`, `get_conversation` | `create_agent`, `update_agent`, `delete_agent`, `prompt_agent`, `add_knowledge_project`, `remove_knowledge_project`, `add_knowledge_media`, `remove_knowledge_media`, `enable_public_agent_access` |
 | App kits | `list_my_kits`, `search_kits` | `publish_kit_version`, `clone_kit` |
@@ -363,6 +363,9 @@ Every hosted tool declares MCP tool annotations. Claude can run a read-only tool
 - `app_users`: lists the accounts of an app, and sets its sign-up mode (open to anyone, or by invitation) after a preview that you confirm. Only the workspace owner can use it.
 - `list_automation_pieces`: lists the integrations that `create_automation` and `add_automation_step` can use, with their starts, steps and fields.
 - `search_kits` and `clone_kit`: `search_kits` finds App Kits in the [Taskade App Factory](https://www.taskade.com/apps?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp). `clone_kit` copies one into a workspace as a new app. It cannot copy a paid kit until you buy it on its kit page.
+- `search` and `fetch`: `search` finds the projects that you can read, by their text, and returns titles and links. `fetch` returns one project as text, and cuts a long project at a line end with a note. ChatGPT deep research uses these two names.
+- `set_app_list_private`: makes one list of an app readable only by signed-in users, after a preview that you confirm. Only the workspace owner can use it, and it can only make a list more private.
+- `clone_kit`, `publish_kit_version` and `delete_agent`: the first call changes nothing and shows a preview. A second call with `confirm: true` makes the change.
 - `learn_taskade`: returns fixed guides on how the parts of a workspace fit together, with step-by-step recipes. It reads no workspace data.
 
 The server also serves the resource `taskade://getting-started`, a short guide for the model. Taskade adds tools over time, and your client shows the current list after it connects. Each tool is described in [the MCP toolset](https://www.taskade.com/docs/mcp/hosted-mcp#the-mcp-toolset).
@@ -379,7 +382,7 @@ Each tool below changes data or acts outside the workspace, so your AI app can a
 | `edit_automation` | Replaces the field values of the steps. The next run uses the new values. |
 | `write_file` | Changes or deletes a file of the app. On a live app, it starts a new build, and the app publishes it by default. |
 | `publish_kit_version` | Adds a kit version. People who add the kit from now on get it. People who added it before keep their copy. From the second version on, buyers get an email, at most once a day. Only the newest 20 versions keep their saved copy. |
-| `eve_build` | Sends your request to Taskade EVE in the open Taskade tab. Nothing runs until you click Run. Then Taskade EVE can change the app, its projects, agents and automations, and each run uses AI credits. |
+| `build_app` | Sends your request to Taskade EVE in the open Taskade tab. Nothing runs until you click Run. Then Taskade EVE can change the app, its projects, agents and automations, and each run uses AI credits. |
 | `clone_kit` | Adds a copy of an App Kit as a new app. The copy turns on each finished automation of the kit that starts on a schedule or on a Taskade event, so its AI steps can use credits. |
 | `enable_public_agent_access` | Puts the agent on a public link. Anyone with the link can chat with the agent, and each chat uses AI credits of the workspace. You turn it off in the Share menu of the agent in Taskade. |
 | `delete_task` | Removes the task and every task under it. The hosted server cannot bring it back. |
@@ -387,7 +390,7 @@ Each tool below changes data or acts outside the workspace, so your AI app can a
 
 ### What stays in Taskade
 
-- **A new app.** The hosted server does not build an app itself. `eve_build` sends the request to Taskade EVE, and you click Run in an open Taskade tab. `eve_build_status` reports the progress.
+- **A new app.** The hosted server does not build an app itself. `build_app` sends the request to Taskade EVE, and you click Run in an open Taskade tab. `get_build` reports the progress.
 - **Parts of an automation.** `create_automation` creates an automation that starts Off, and `add_automation_step` adds a step at the end of an automation that is Off. The hosted server cannot remove a step, add a branch, loop, filter, wait or approval step, or connect an account. Taskade EVE does that inside Taskade. The server can turn an existing automation On or Off and change the fields of its steps, each time after a preview that you confirm.
 - **Publishing and access.** You publish an app that is not live yet, and you set who can use the data of each list, in Taskade. The server reads those settings with `app_access`.
 - **Media uploads.** Upload a file with the REST API or the Action API.
