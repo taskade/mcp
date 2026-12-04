@@ -98,3 +98,52 @@ describe('OpenAPIToolRuntimeConfig.executeToolCall', () => {
     expect(JSON.stringify(result.content)).toContain('ECONNREFUSED');
   });
 });
+
+// These tests use the Response class of Node, so that `json()` behaves as with a real fetch:
+// it throws on an empty body.
+describe('OpenAPIToolRuntimeConfig.executeToolCall with the Response class of Node', () => {
+  it.each([
+    ['a 204 No Content', () => new Response(null, { status: 204 })],
+    ['an empty 200', () => new Response('', { status: 200 })],
+    ['a 200 with a body of only whitespace', () => new Response('\n', { status: 200 })],
+  ])('returns null for %s, not a failure', async (_label, response) => {
+    const config = new OpenAPIToolRuntimeConfig({
+      url: 'https://example.com',
+      fetch: async () => response(),
+    });
+    const result = await config.executeToolCall({ ...op, method: 'DELETE' });
+    expect(result.isError).toBeFalsy();
+    expect(result.content).toEqual([{ type: 'text', text: 'null' }]);
+  });
+
+  it('gives null to a normalizeResponse handler', async () => {
+    let received: unknown = 'not called';
+    const config = new OpenAPIToolRuntimeConfig({
+      url: 'https://example.com',
+      fetch: async () => new Response(null, { status: 204 }),
+      normalizeResponse: {
+        thing: (response) => {
+          received = response;
+          return { content: [{ type: 'text', text: 'Deleted' }] };
+        },
+      },
+    });
+    const result = await config.executeToolCall(op);
+    expect(received).toBeNull();
+    expect(result.content).toEqual([{ type: 'text', text: 'Deleted' }]);
+  });
+
+  it('still parses a JSON body', async () => {
+    const config = new OpenAPIToolRuntimeConfig({
+      url: 'https://example.com',
+      fetch: async () =>
+        new Response(JSON.stringify({ id: 'p1' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    });
+    const result = await config.executeToolCall(op);
+    expect(result.isError).toBeFalsy();
+    expect(result.content).toEqual([{ type: 'text', text: '{"id":"p1"}' }]);
+  });
+});

@@ -144,7 +144,11 @@ export class OpenAPIToolRuntimeConfig {
       );
     }
 
-    return await response.json();
+    // A success response can have no body, for example a 204 No Content after a DELETE.
+    // `response.json()` throws on an empty body, so read the text, and give `null` when it
+    // is empty.
+    const text = await response.text();
+    return text.trim() === '' ? null : JSON.parse(text);
   }
 
   async executeToolCall(operation: ToolCallOpenApiOperation): Promise<CallToolResult> {
