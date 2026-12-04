@@ -1,6 +1,6 @@
 ---
 name: taskade-build-agent
-description: Create, tune and test a custom AI agent in the user's Taskade workspace, with instructions that the user approves, the projects and files that it must know, and a few approved test questions with each answer shown. Use when the user says "make me an agent", "build an AI agent in Taskade", "train an agent on my docs", "teach my agent about my business", "my agent gives wrong answers", "change my agent's instructions", "test my agent" or "delete my agent". Not for asking an agent to do work (the front door taskade), an automation (Taskade EVE builds it, see the front door taskade), a broken app (taskade-fix-app) or a new app (taskade-build-app).
+description: Create, tune, test and share a custom AI agent in the user's Taskade workspace, with instructions that the user approves, the projects and files that it must know, a few approved test questions with each answer shown, and a public link or a website embed. Load it before you make an agent public, because the user must check each knowledge item first, and each visitor chat spends AI credits of the workspace. Use when the user says "make me an agent", "build an AI agent in Taskade", "train an agent on my docs", "teach my agent about my business", "my agent gives wrong answers", "change my agent's instructions", "test my agent", "make my agent public", "embed my agent on my website" or "delete my agent". Not for asking an agent to do work (the front door taskade), an automation (Taskade EVE builds it, see the front door taskade), a broken app (taskade-fix-app) or a new app (taskade-build-app).
 ---
 
 # Build, tune and test a Taskade agent
@@ -119,7 +119,14 @@ To see how people talk to the agent, read past chats:
 
 For Taskade EVE, write the request text with the name of the agent and the one change. Give the workspace link `https://www.taskade.com/spaces/{spaceId}`. The user gives the request to Taskade EVE there, and connects each account when Taskade EVE asks.
 
-A visitor can ask a public agent about its knowledge. Anyone with the public link can chat with the agent, and each chat spends AI credits from the workspace. Check each knowledge item with the user before the agent goes public. To read back the result, read the agent file in `agents/` with `inspect_space`. Its header shows `visibility`, and `publicUrl` for a public agent.
+### Make the agent public
+
+A visitor can ask a public agent about its knowledge. Anyone with the public link can chat with the agent, and each chat spends AI credits from the workspace. When the server lists `enable_public_agent_access`, do these steps in this order:
+
+1. Call `get_agent` for the name and the id. No tool lists the knowledge of an agent. Name each knowledge item that was attached in this chat. When the user names a knowledge project, read it with `read_project` and show what a visitor could learn from it. For each other item, ask the user to open the agent in Taskade (**Edit agent**, **Knowledge**) and check it there. Get the user's word that each item is safe for any visitor to read.
+2. Say that anyone with the link can chat with the agent, and that each chat spends AI credits of the workspace. Ask one question with the name from `get_agent`: "Do you want me to make "<agent name>" public?"
+3. After a yes, call `enable_public_agent_access` with the `agentId`. Give the user the public link and the code for the website.
+4. Read the agent file in `agents/` with `inspect_space`. Its header must show `visibility: "public"` and the same `publicUrl`. Do this read also when the result of step 3 looks complete. If the header does not match, tell the user what you see, and do not say that the agent is public.
 
 ## 7. Delete an agent
 
