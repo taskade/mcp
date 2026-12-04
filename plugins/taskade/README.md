@@ -1,4 +1,4 @@
-<!-- Generated from taskade/skills version 0.7.6 by scripts/sync-mcp.sh. Edit the plugin in taskade/skills, not here. -->
+<!-- Generated from taskade/skills version 0.7.8 by scripts/sync-mcp.sh. Edit the plugin in taskade/skills, not here. -->
 
 # Taskade
 

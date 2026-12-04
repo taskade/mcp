@@ -26,6 +26,8 @@ Ask only what changes the design:
 2. What are the 2 to 4 kinds of records (for example clients, projects, invoices)?
 3. What must happen without anyone clicking (for example "email me each Monday with the late jobs")?
 
+Ask these questions once, in one message. After the answers, ask no new questions. For each detail that is still open (for example the hours, the prices or the time zone), choose a sample or a default and show it in the plan, where the user can change it. Do not ask for the files of a prototype: the pages and records that the user describes are enough.
+
 If the user has real rows in a spreadsheet, ask them to keep it. You bring the rows in after the build (step 6). Real rows never go into the request.
 
 ## 2. Show the plan
@@ -52,7 +54,7 @@ Out of scope:
   Online payments
 ```
 
-Get a "yes" before you write the request. Taskade EVE builds every part of this plan. The new app gets its own space, so a project that you create before the build stays outside the app.
+End the message of the plan with one question, for example "Is this plan right?", then stop and wait. Do not ask for more details in that question. In that message, do not write the request, call `list_spaces` or give a link. The answers to the questions of step 1 are not the "yes", also when they name a workspace. Get a "yes" to the plan before you write the request. When the user changes the plan, show the changed plan and get a new "yes". Taskade EVE builds every part of this plan. The new app gets its own space, so a project that you create before the build stays outside the app.
 
 ## 3. Write the request
 
@@ -106,13 +108,15 @@ Out of scope: online payments. A visitor cannot mark anything as Paid.
 
 ## 4. Hand it off
 
-- Ask which workspace the app is for. If Taskade is connected, call `list_spaces` and show the names. If it is not connected, ask the user for the name and continue: the link needs no MCP. Tell the user to pick that workspace on the build page before they start the build.
+- After the "yes" to the plan, show the request. Then find the workspace that the app is for. Do not choose it for the user, and do not tell the user where it goes. If Taskade is connected, call `list_spaces`. With one workspace, ask a yes question that names it (for example "Build it in My Workspace?"), and wait for the answer. With more than one, show the names and ask which one gets the request. An answer that names one of them is the "yes" for the request and that workspace. A workspace that the user named before you showed the request is not this "yes": ask the yes question that names it. If it is not connected, ask the user for the name and continue: the link needs no MCP. Tell the user to pick that workspace on the build page before they start the build.
 - Tell the user that a build uses their AI credits.
-- When the server lists `build_app`, or `eve_build` on an older server, send the request with the tool that it lists, after the user's "yes": the request as `message` and the root workspace from `list_spaces` as `workspaceId`. The user's open Taskade tab shows a card, and nothing runs until the user clicks Run there. If the result is `waiting_for_page`, give the user `openUrl`. Follow the build with `get_build`, or `eve_build_status` on an older server, about once a minute, and skip the link below. At `waiting_for_answer`, the user answers Taskade EVE in Taskade: wait for them. Stop at `done`, `failed`, `walled`, `cancelled` or `expired`. At `walled`, do not send the request again and do not fall back to the link: tell the user what the result says and offer its options. Call the build tool once for each request. If its result is unclear, read the status tool.
-- Give the user this link: `https://www.taskade.com/create?prompt=<the request, URL-encoded>`. The link fills in the request and starts nothing. The user reads the request and starts the build.
+- When the server lists `build_app`, or `eve_build` on an older server, send the request with the tool that it lists, after the user's "yes" to the request and the workspace: the request as `message` and the root workspace from `list_spaces` as `workspaceId`. The user's open Taskade tab shows a card, and nothing runs until the user clicks Run there. If the result is `waiting_for_page`, give the user `openUrl`. Follow the build with `get_build`, or `eve_build_status` on an older server, about once a minute, and skip the link below. At `waiting_for_answer`, the user answers Taskade EVE in Taskade: wait for them. Stop at `done`, `failed`, `walled`, `cancelled` or `expired`. At `walled`, do not send the request again and do not fall back to the link: tell the user what the result says and offer its options. At `expired`, the user did not click Run in time, so nothing was built and no AI credits were spent. Tell the user, and send the request again only after a new "yes". Apart from that, call the build tool once for each request. If its result is unclear, read the status tool.
+- While the status is `waiting_for_page` or `waiting_for_consent`, the user has not clicked Run yet. Give `openUrl` again, ask the user to keep that tab open, signed in to the same account, and wait. After the build tool sent the request, never give the `/create` link and never ask the user to paste the request into Taskade: a second build spends the AI credits twice.
+- With no build tool, give the link only after the user's "yes" to the request and the workspace. Give the user this link: `https://www.taskade.com/create?prompt=<the request, URL-encoded>`. The link fills in the request and starts nothing. The user reads the request and starts the build.
 - Percent-encode the whole request, also `&`, `#`, `+`, parentheses and line breaks. Show the request as text too.
-- If the link is longer than 2,000 characters, give the request text and `https://www.taskade.com/create`. The user pastes the text into the prompt box there.
+- If the link is longer than 2,000 characters, give the whole request text again and `https://www.taskade.com/create`, in the same message. The user pastes the text into the prompt box there.
 - Never put `?prompt=` on any other Taskade URL.
+- Do not save the request in a project or a task. A project that you create before the build stays outside the app. To keep the request, the user copies the text.
 
 ## 5. Check the build against the plan
 
