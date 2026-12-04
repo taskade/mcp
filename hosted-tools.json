@@ -1,274 +1,496 @@
 {
   "server": "https://www.taskade.com/mcp",
-  "count": 67,
+  "count": 70,
   "tools": [
     {
       "name": "add_automation_step",
-      "readOnly": false
+      "title": "Add automation step",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "add_knowledge_media",
-      "readOnly": false
+      "title": "Add knowledge media",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "add_knowledge_project",
-      "readOnly": false
+      "title": "Add knowledge project",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "app_access",
-      "readOnly": true
+      "title": "Who can use app lists",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "app_users",
-      "readOnly": false
+      "title": "Manage app users",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "assign_task",
-      "readOnly": false
+      "title": "Assign task",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false
+    },
+    {
+      "name": "build_app",
+      "title": "Build app with Taskade EVE",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": true
     },
     {
       "name": "clone_kit",
-      "readOnly": false
+      "title": "Copy app kit",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": true
     },
     {
       "name": "complete_project",
-      "readOnly": false
+      "title": "Complete project",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "complete_task",
-      "readOnly": false
+      "title": "Complete task",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "copy_project",
-      "readOnly": false
+      "title": "Copy project",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "create_agent",
-      "readOnly": false
+      "title": "Create agent",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "create_automation",
-      "readOnly": false
+      "title": "Create automation",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "create_project",
-      "readOnly": false
+      "title": "Create project",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "create_project_from_template",
-      "readOnly": false
+      "title": "Create project from template",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "create_task",
-      "readOnly": false
+      "title": "Create tasks",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "delete_agent",
-      "readOnly": false
+      "title": "Delete agent",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "delete_task",
-      "readOnly": false
+      "title": "Delete task",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "delete_task_date",
-      "readOnly": false
+      "title": "Delete task date",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "delete_task_field_value",
-      "readOnly": false
+      "title": "Delete task field value",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "delete_task_note",
-      "readOnly": false
+      "title": "Delete task note",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "edit_automation",
-      "readOnly": false
+      "title": "Change automation steps",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": true
     },
     {
       "name": "enable_public_agent_access",
-      "readOnly": false
+      "title": "Publish agent",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": true
     },
     {
       "name": "enable_share_link",
-      "readOnly": false
+      "title": "Enable share link",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false
     },
     {
-      "name": "eve_build",
-      "readOnly": false
-    },
-    {
-      "name": "eve_build_status",
-      "readOnly": true
+      "name": "fetch",
+      "title": "Fetch project",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "get_agent",
-      "readOnly": true
+      "title": "Get agent",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
+    },
+    {
+      "name": "get_build",
+      "title": "Get build",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "get_conversation",
-      "readOnly": true
+      "title": "Get agent conversation",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "get_flow_runs",
-      "readOnly": true
+      "title": "Get automation runs",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "get_project",
-      "readOnly": true
+      "title": "Get project",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "get_share_link",
-      "readOnly": true
+      "title": "Get share link",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "inspect_space",
-      "readOnly": true
+      "title": "Inspect space files",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "learn_taskade",
-      "readOnly": true
+      "title": "Learn Taskade",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "list_agents",
-      "readOnly": true
+      "title": "List agents",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "list_automation_pieces",
-      "readOnly": true
+      "title": "List automation integrations",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "list_automations",
-      "readOnly": true
+      "title": "List automations",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "list_blocks",
-      "readOnly": true
+      "title": "List project blocks",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "list_conversations",
-      "readOnly": true
+      "title": "List agent conversations",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "list_fields",
-      "readOnly": true
+      "title": "List project fields",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "list_folders",
-      "readOnly": true
+      "title": "List folders",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "list_media",
-      "readOnly": true
+      "title": "List media",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "list_my_kits",
-      "readOnly": true
+      "title": "List my app kits",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "list_my_projects",
-      "readOnly": true
+      "title": "List my recent projects",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "list_project_members",
-      "readOnly": true
+      "title": "List project members",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "list_projects",
-      "readOnly": true
+      "title": "List projects",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "list_spaces",
-      "readOnly": true
+      "title": "List spaces",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "list_tasks",
-      "readOnly": true
+      "title": "List tasks",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "list_templates",
-      "readOnly": true
+      "title": "List templates",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "move_task",
-      "readOnly": false
+      "title": "Move task",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "prompt_agent",
-      "readOnly": false
+      "title": "Prompt agent",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": true
     },
     {
       "name": "publish_kit_version",
-      "readOnly": false
+      "title": "Publish kit version",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": true
     },
     {
       "name": "read_project",
-      "readOnly": true
+      "title": "Read project contents",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "remove_knowledge_media",
-      "readOnly": false
+      "title": "Remove knowledge media",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "remove_knowledge_project",
-      "readOnly": false
+      "title": "Remove knowledge project",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "rename_project",
-      "readOnly": false
+      "title": "Rename project",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "restore_project",
-      "readOnly": false
+      "title": "Restore project",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "run_flow",
-      "readOnly": false
+      "title": "Run automation",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": true
+    },
+    {
+      "name": "search",
+      "title": "Search projects",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "search_kits",
-      "readOnly": true
+      "title": "Search app kits",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
+    },
+    {
+      "name": "set_app_list_private",
+      "title": "Set an app list private",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "set_field",
-      "readOnly": false
+      "title": "Add or rename field",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "set_task_date",
-      "readOnly": false
+      "title": "Set task date",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "set_task_field_value",
-      "readOnly": false
+      "title": "Set task field value",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "set_task_note",
-      "readOnly": false
+      "title": "Set task note",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "switch_automation",
-      "readOnly": false
+      "title": "Turn automation on or off",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": true
     },
     {
       "name": "unassign_task",
-      "readOnly": false
+      "title": "Unassign task",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "uncomplete_task",
-      "readOnly": false
+      "title": "Mark task incomplete",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false
     },
     {
       "name": "update_agent",
-      "readOnly": false
+      "title": "Update agent",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "update_task",
-      "readOnly": false
+      "title": "Update task text",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     },
     {
       "name": "write_file",
-      "readOnly": false
+      "title": "Write app file",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false
     }
   ]
 }

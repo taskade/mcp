@@ -51,6 +51,8 @@ const allowedExtensions = new Set([
 ]);
 
 const refusedFileNames = new Set(['package.json', 'package-lock.json', 'npm-shrinkwrap.json']);
+// The Claude directory reads the listing icon only from one of these paths.
+const claudeIconFiles = new Set(['.claude-plugin/icon.png', '.claude-plugin/icon.jpg']);
 
 // Every plugin manifest that carries public description text.
 const manifestFiles = [
@@ -142,8 +144,12 @@ describe('plugins/taskade (the Claude directory plugin folder)', () => {
         const nested = entry.path !== '.claude-plugin' && name === '.claude-plugin';
         return nested || name === '.claude' ? [`${entry.path}: folder is not allowed`] : [];
       }
-      if (entry.path.startsWith('.claude-plugin/') && entry.path !== '.claude-plugin/plugin.json') {
-        return [`${entry.path}: .claude-plugin/ can hold only plugin.json`];
+      if (
+        entry.path.startsWith('.claude-plugin/') &&
+        entry.path !== '.claude-plugin/plugin.json' &&
+        !claudeIconFiles.has(entry.path)
+      ) {
+        return [`${entry.path}: .claude-plugin/ can hold only plugin.json and the icon`];
       }
       if (refusedFileNames.has(name)) {
         return [`${entry.path}: package manager file is not allowed`];
