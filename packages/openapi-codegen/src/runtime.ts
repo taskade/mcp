@@ -68,7 +68,9 @@ export const prepareToolCallOperation = (
       queryParams[key] = value;
     } else if (pathParamKeys.has(key)) {
       pathParams[key] = value;
-    } else {
+    } else if (value !== undefined) {
+      // Omit undefined keys so a GET/HEAD call with an optional parameter does
+      // not get a "{}" body, which fetch rejects. Explicit null stays in the body.
       body[key] = value;
     }
   }
