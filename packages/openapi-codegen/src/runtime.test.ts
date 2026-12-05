@@ -1,3 +1,6 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -36,6 +39,31 @@ describe('prepareToolCallOperation', () => {
     expect(result.url).toBe('/projects/p1');
     expect(result.body).toBeUndefined();
     expect(result.headers['Content-Type']).toBeUndefined();
+  });
+
+  it('omits undefined keys instead of building an empty JSON body, while keeping null', () => {
+    const getResult = prepareToolCallOperation({
+      name: 'projectGet',
+      path: '/projects/{projectId}',
+      method: 'GET',
+      input: { projectId: 'p1', optionalFilter: undefined },
+      pathParamKeys: ['projectId'],
+      queryParamKeys: [],
+    });
+
+    expect(getResult.url).toBe('/projects/p1');
+    expect(getResult.body).toBeUndefined();
+    expect(getResult.headers['Content-Type']).toBeUndefined();
+    expect(getResult.headers['Accept']).toBeUndefined();
+
+    const postResult = prepareToolCallOperation({
+      name: 'createTask',
+      path: '/createTask',
+      method: 'POST',
+      input: { taskId: null, optionalNote: undefined },
+    });
+
+    expect(JSON.parse(postResult.body as string)).toEqual({ taskId: null });
   });
 });
 
@@ -145,5 +173,51 @@ describe('OpenAPIToolRuntimeConfig.executeToolCall with the Response class of No
     const result = await config.executeToolCall(op);
     expect(result.isError).toBeFalsy();
     expect(result.content).toEqual([{ type: 'text', text: '{"id":"p1"}' }]);
+  });
+});
+
+describe('OpenAPIToolRuntimeConfig.executeToolCall with real fetch', () => {
+  it('sends a GET request with no body when optional input keys are undefined', async () => {
+    let seenMethod: string | undefined;
+    let seenUrl: string | undefined;
+    let seenContentType: string | undefined;
+    let seenBody = '';
+
+    const server = createServer((req, res) => {
+      seenMethod = req.method;
+      seenUrl = req.url;
+      seenContentType = req.headers['content-type'];
+      req.on('data', (chunk) => {
+        seenBody += chunk;
+      });
+      req.on('end', () => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ id: 'p1' }));
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+    try {
+      const { port } = server.address() as AddressInfo;
+      // Uses globalThis.fetch, which throws TypeError if GET carries a "{}" body.
+      const config = new OpenAPIToolRuntimeConfig({ url: `http://127.0.0.1:${port}` });
+      const result = await config.executeToolCall({
+        name: 'projectGet',
+        path: '/projects/{projectId}',
+        method: 'GET',
+        input: { projectId: 'p1', optionalFilter: undefined },
+        pathParamKeys: ['projectId'],
+        queryParamKeys: [],
+      });
+
+      expect(result.isError).toBeFalsy();
+      expect(result.content).toEqual([{ type: 'text', text: '{"id":"p1"}' }]);
+      expect(seenMethod).toBe('GET');
+      expect(seenUrl).toBe('/projects/p1');
+      expect(seenContentType).toBeUndefined();
+      expect(seenBody).toBe('');
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });
