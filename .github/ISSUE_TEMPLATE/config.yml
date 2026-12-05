@@ -1,0 +1,14 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A skill of the agent plugin gave a wrong result
+    url: https://github.com/taskade/skills/issues/new/choose
+    about: The skills in skills/ and plugins/taskade/skills/ are a copy of taskade/skills. Report a skill problem there.
+  - name: Taskade help center
+    url: https://help.taskade.com/en/
+    about: Questions about your Taskade account, your plan or the Taskade app
+  - name: Taskade MCP documentation
+    url: https://www.taskade.com/docs/mcp
+    about: How to connect a client to the hosted Taskade MCP server or the local package
+  - name: Report a security problem
+    url: https://github.com/taskade/mcp/security/advisories/new
+    about: Do not open a public issue for a security problem. See SECURITY.md.

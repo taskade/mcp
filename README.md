@@ -20,6 +20,14 @@ Or add the hosted server to a client that connects to remote MCP servers:
 https://www.taskade.com/mcp
 ```
 
+Or run the local package in a client that runs only local servers. It needs a [personal access token](https://www.taskade.com/settings/api):
+
+```bash
+TASKADE_API_KEY="your-api-key-here" npx -y @taskade/mcp-server
+```
+
+The package forwards to the hosted server, so it needs a paid plan too. Add `--legacy` to serve the tools of version 0.2 on any plan. See [Hosted server or local package](#hosted-server-or-local-package).
+
 [Connect your client](#connect-in-one-step) · [What you can do](#what-you-can-do) · [Example prompts](#example-prompts) · [FAQ](#faq) · [Hosted tools](#hosted-tools)
 
 </div>
@@ -63,6 +71,7 @@ Or add this to `~/.cursor/mcp.json`, then sign in from the MCP settings of Curso
 **VS Code**
 
 [![Install in VS Code](https://img.shields.io/badge/Install_in-VS_Code-007ACC?style=flat-square&logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect/mcp/install?name=taskade&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fwww.taskade.com%2Fmcp%22%7D)
+[![Install in VS Code Insiders](https://img.shields.io/badge/Install_in-VS_Code_Insiders-24bfa5?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=taskade&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fwww.taskade.com%2Fmcp%22%7D&quality=insiders)
 
 Or run:
 
@@ -92,6 +101,7 @@ ChatGPT, Windsurf, a client with no sign-in page, and a client that runs only lo
 [![GitHub stars](https://img.shields.io/github/stars/taskade/mcp?style=flat-square)](https://github.com/taskade/mcp)
 [![License](https://img.shields.io/github/license/taskade/mcp?style=flat-square)](https://github.com/taskade/mcp/blob/main/LICENSE)
 [![taskade/mcp MCP server](https://glama.ai/mcp/servers/taskade/mcp/badges/score.svg)](https://glama.ai/mcp/servers/taskade/mcp)
+[![MCP Registry](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fregistry.modelcontextprotocol.io%2Fv0.1%2Fservers%2Fio.github.taskade%252Fmcp-server%2Fversions%2Flatest&query=%24.server.version&label=MCP%20Registry&style=flat-square&logo=modelcontextprotocol)](https://registry.modelcontextprotocol.io/?q=io.github.taskade%2Fmcp-server)
 
 </div>
 
@@ -158,6 +168,7 @@ This repository holds:
 - [Privacy & Security](#privacy--security)
 - [Support](#support)
 - [Contributing](#contributing)
+- [Listed in](#listed-in)
 - [License](#license)
 
 ---
@@ -220,6 +231,7 @@ Every client uses the same server and the same two sign-in options. The referenc
 | **Auth** | OAuth 2.0 with PKCE and dynamic client registration. Your client opens a Taskade sign-in page once. A client that sends only headers uses `Authorization: Bearer <personal access token>`. |
 | **Plan** | MCP access is part of every paid Taskade plan (Starter and up). A Free workspace does not show in `list_spaces`. |
 | **Discovery** | `https://www.taskade.com/.well-known/oauth-protected-resource/mcp` |
+| **Registry name** | `io.github.taskade/mcp-server` in the [official MCP Registry](https://registry.modelcontextprotocol.io/?q=io.github.taskade%2Fmcp-server). It lists the hosted server and the npm package. |
 
 An `initialize` request without a token returns `401` on purpose. The `401` tells your client where to start the OAuth sign-in. It names the same metadata at `https://www.taskade.com/mcp/.well-known/oauth-protected-resource`, the address that `doctor` prints.
 
@@ -295,7 +307,7 @@ Save the file. Open the MCP settings of Cursor, find **taskade**, and sign in wh
 
 ### VS Code
 
-Select **Install in VS Code** in [Connect in one step](#connect-in-one-step), or run:
+Select **Install in VS Code** or **Install in VS Code Insiders** in [Connect in one step](#connect-in-one-step), or run:
 
 ```bash
 code --add-mcp '{"name":"taskade","type":"http","url":"https://www.taskade.com/mcp"}'
@@ -1118,13 +1130,25 @@ Help us improve MCP tools, OpenAPI workflows, and agent capabilities.
 
 ---
 
+## Listed in
+
+- [Official MCP Registry](https://registry.modelcontextprotocol.io/?q=io.github.taskade%2Fmcp-server): `io.github.taskade/mcp-server`, with the hosted server and the npm package
+- [npm](https://www.npmjs.com/package/@taskade/mcp-server): `@taskade/mcp-server`
+- [Glama](https://glama.ai/mcp/servers/taskade/mcp)
+- [MCP.so](https://mcp.so/servers/mcp-taskade)
+- [Gemini CLI extensions gallery](https://geminicli.com/extensions/): the `taskade` extension of this repository
+
+---
+
 ## More from Taskade
 
 - [Agent skill (`SKILL.md`)](https://www.taskade.com/SKILL.md) · [llms.txt index](https://www.taskade.com/llms.txt) · [Developer docs](https://github.com/taskade/docs)
 - [Awesome Vibe Coding](https://github.com/taskade/awesome-vibe-coding) — curated vibe-coding tools, MCP servers, and agent skills
 - [Taskade Docs](https://docs.taskade.com) ([source](https://github.com/taskade/docs)) — developer documentation and API reference
-- [Integration Kit](https://github.com/taskade/integrations) — open-source Zapier/n8n actions & triggers
-- [Taskade on GitHub](https://github.com/taskade) — org home and open-source repos
+- [Taskade integrations](https://github.com/taskade/integrations): the open source Taskade app for Zapier, built on the Taskade API and signed webhooks
+- [Taskade node for n8n](https://github.com/taskade/n8n-nodes-taskade): the `n8n-nodes-taskade` community node, with Taskade actions and a Taskade Trigger
+- [Taskade CLI](https://github.com/taskade/cli): `npx @taskade/cli plug <client>` connects a client to the hosted server, and `npx @taskade/cli doctor` checks the connection
+- [Taskade on GitHub](https://github.com/taskade): org home and open source repos
 - [Taskade](https://github.com/taskade/taskade): platform home, including Taskade Genesis, the AI app builder
 
 ---
@@ -1137,6 +1161,6 @@ MIT
 
 <div align="center">
 
-[Taskade](https://www.taskade.com/?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Build an app from a prompt](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Taskade App Factory](https://www.taskade.com/apps?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [MCP docs](https://www.taskade.com/docs/mcp?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Developer docs](https://www.taskade.com/docs?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Skills](https://github.com/taskade/skills) · [CLI](https://github.com/taskade/cli) · [Integrations](https://github.com/taskade/integrations)
+[Taskade](https://www.taskade.com/?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Build an app from a prompt](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Taskade App Factory](https://www.taskade.com/apps?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [MCP docs](https://www.taskade.com/docs/mcp?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Developer docs](https://www.taskade.com/docs?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Skills](https://github.com/taskade/skills) · [CLI](https://github.com/taskade/cli) · [Integrations](https://github.com/taskade/integrations) · [n8n node](https://github.com/taskade/n8n-nodes-taskade)
 
 </div>
