@@ -1,5 +1,11 @@
 # @taskade/mcp-server
 
+## 1.0.1
+
+### Patch Changes
+
+- [#173](https://github.com/taskade/mcp/pull/173) [`8b41576`](https://github.com/taskade/mcp/commit/8b415769cb2bffbf93732d3a23095955f7617e37) Thanks [@johnxie](https://github.com/johnxie)! - The npm package now has a plain-text description, so npm and the directories that read npm show it with no Markdown.
+
 ## 1.0.0
 
 ### Major Changes
