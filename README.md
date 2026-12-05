@@ -36,6 +36,14 @@ The package forwards to the hosted server, so it needs a paid plan too. Add `--l
 
 The hosted server is `https://www.taskade.com/mcp`. You install nothing. Your client opens a Taskade sign-in page once.
 
+**Skills for any coding agent**
+
+```bash
+npx skills add taskade/skills
+```
+
+This installs the Taskade skills from [taskade/skills](https://github.com/taskade/skills), their home, into the agents that you pick. It installs the skills only, so also add the hosted server to the agent with a step below.
+
 **Claude Code**
 
 ```bash
