@@ -14,7 +14,7 @@ The hosted server works on every paid Taskade plan. It does not work on the Free
 Set up Taskade for me. Read and follow https://www.taskade.com/SKILL.md
 ```
 
-Or add the hosted server to any MCP client:
+Or add the hosted server to a client that connects to remote MCP servers:
 
 ```text
 https://www.taskade.com/mcp
@@ -105,7 +105,7 @@ Describe the job in plain words. Your AI client picks the tools. Each row names 
 |---|---|---|
 | **Build an app with Taskade EVE** | `build_app` sends your request to Taskade EVE, the builder inside Taskade. Nothing runs until you click Run in the open Taskade tab, and the build uses AI credits. `get_build` reports the progress. | `build_app`, `get_build` |
 | **Find and copy an App Kit** | `search_kits` finds a kit in the [Taskade App Factory](https://www.taskade.com/apps?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp). `clone_kit` copies it into a workspace as a new app. It shows a preview first and copies only after you confirm. A paid kit must be bought on its kit page first. | `search_kits`, `clone_kit` |
-| **Projects and tasks** | Read a project, create one from scratch or from a template, add tasks, set dates and notes, assign people, and complete or move tasks. | `list_spaces`, `list_projects`, `read_project`, `create_project`, `create_project_from_template`, `create_task`, `update_task`, `set_task_date`, `assign_task`, `complete_task` |
+| **Projects and tasks** | Read a project, create one from scratch or from a template, add tasks, set dates and notes, assign people, and complete or move tasks. | `list_spaces`, `list_projects`, `read_project`, `create_project`, `create_project_from_template`, `create_task`, `update_task`, `set_task_note`, `set_task_date`, `assign_task`, `move_task`, `complete_task` |
 | **Search and read** | `search` finds the projects that you can read, by their text. `fetch` returns one project as text. | `search`, `fetch` |
 | **AI agents** | Create an agent, attach a project or a media file as its knowledge, and ask it a question. `enable_public_agent_access` puts an agent on a public link, so anyone with the link can chat with it. | `create_agent`, `add_knowledge_project`, `add_knowledge_media`, `prompt_agent`, `enable_public_agent_access` |
 | **Automations** | `create_automation` makes an automation that starts Off, and `add_automation_step` adds a step at its end. `switch_automation` turns it On or Off after a preview that you confirm. `run_flow` runs an automation that starts "When asked", and `get_flow_runs` reads its runs. | `list_automation_pieces`, `create_automation`, `add_automation_step`, `switch_automation`, `run_flow`, `get_flow_runs` |
@@ -446,8 +446,8 @@ The hosted server can edit the source of an existing app. On a live app, each `w
    Tools: `list_spaces`, `build_app`, `get_build`. You click Run in the open Taskade tab, and the build uses AI credits.
 7. **Copy an App Kit.** "Find an App Kit for a simple CRM and copy it into my Sales workspace."
    Tools: `search_kits`, `list_spaces`, `clone_kit`. The client shows a preview, and the copy starts after you confirm.
-8. **Check your automations.** "Which of my automations in the Support workspace failed this week? Show the failed step of each run."
-   Tools: `list_automations`, `get_flow_runs`.
+8. **Check your automations.** "Which of my automations in the Support workspace had a failed run lately? Show the failed step of each failed run."
+   Tools: `list_automations`, `get_flow_runs`. The tool reads the recent runs of one automation.
 
 ---
 
@@ -455,7 +455,7 @@ The hosted server can edit the source of an existing app. On a live app, each `w
 
 ### What is the Taskade MCP server?
 
-The Taskade MCP server is the official server that lets an AI client work in your Taskade workspace. Taskade runs it at `https://www.taskade.com/mcp`. Your client signs in with OAuth, then calls tools to read and change projects, tasks, AI agents, automations, App Kits and the files of a Taskade Genesis app. MCP is the Model Context Protocol, the open standard that connects an AI client to outside tools.
+The Taskade MCP server is the official server that lets an AI client work in your Taskade workspace. Taskade runs it at `https://www.taskade.com/mcp`. Your client signs in with OAuth, or sends a personal access token, then calls tools to read and change projects, tasks, AI agents, automations, App Kits and the files of a Taskade Genesis app. MCP is the Model Context Protocol, the open standard that connects an AI client to outside tools.
 
 ### What is Taskade Genesis?
 
@@ -463,7 +463,7 @@ The Taskade MCP server is the official server that lets an AI client work in you
 
 ### Which AI clients work with it?
 
-Any client that connects to a remote MCP server over Streamable HTTP works. This README has the setup for Claude (desktop and web), Claude Code, Codex, ChatGPT, Cursor, VS Code and Windsurf. The [agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-cursor) also installs in GitHub Copilot CLI and Gemini CLI. A client that runs only local stdio servers can use the [`mcp-remote` bridge](#other-clients-and-servers-api-token) or the [local package](#local-package-stdio).
+Any client that connects to a remote MCP server over Streamable HTTP works, if it can sign in with OAuth or send a personal access token. This README has the setup for Claude (desktop and web), Claude Code, Codex, ChatGPT, Cursor, VS Code and Windsurf. The [agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-cursor) also installs in GitHub Copilot CLI and Gemini CLI. A client that runs only local stdio servers can use the [`mcp-remote` bridge](#other-clients-and-servers-api-token) or the [local package](#local-package-stdio).
 
 ### Do I need a paid plan?
 
@@ -479,7 +479,7 @@ Connect Taskade, then describe the app in plain words. Your client sends the req
 
 ### What can the connection change, and is it safe?
 
-The connection acts with your Taskade account, so it can do only what your role allows in each workspace. You sign in with OAuth in your browser, and the server does not read your chat history with the AI client. Each tool declares whether it only reads or can change data, so your client can ask before a change. These tools change nothing until you confirm a preview: `clone_kit`, `publish_kit_version`, `delete_agent`, `switch_automation`, `edit_automation`, `app_users` and `set_app_list_private`. `build_app` runs nothing until you click Run. Other write tools, for example `write_file` and `delete_task`, act when the client calls them. The table [What costs or changes something](#what-costs-or-changes-something) lists the tools that use credits or change data. A personal access token can do everything that your account can do, so keep it secret.
+The connection acts with your Taskade account, so it can do only what your role allows in each workspace. You sign in with OAuth in your browser, or a client with no OAuth sends a personal access token. The server does not read your chat history with the AI client. Each tool declares whether it only reads or can change data, so your client can ask before a change. These tools change nothing until you confirm a preview: `clone_kit`, `publish_kit_version`, `delete_agent`, `switch_automation`, `edit_automation`, `app_users` and `set_app_list_private`. `build_app` runs nothing until you click Run. Other write tools, for example `write_file` and `delete_task`, act when the client calls them. The table [What costs or changes something](#what-costs-or-changes-something) lists the tools that use credits or change data. A personal access token can do everything that your account can do, so keep it secret.
 
 ### Which actions use AI credits?
 
