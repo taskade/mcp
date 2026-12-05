@@ -1,16 +1,26 @@
 <div align="center">
 
-# Taskade MCP Server and Agent Plugin
+# Taskade MCP Server and Agent Plugin for Taskade Genesis
 
 **Run your [Taskade](https://www.taskade.com/?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) workspace from Claude, ChatGPT, Codex, Cursor or VS Code: plan a project, update tasks, ask an AI agent, create or run an automation, copy an App Kit, and edit a [Taskade Genesis](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) app or ask Taskade EVE to build one.**
 
+This is the official Taskade MCP server and agent plugin. [Taskade Genesis](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) builds apps with AI agents, automations and a workspace as the data layer. Taskade EVE is the builder inside Taskade. Connect your AI client here, and it can send a build to Taskade EVE, copy an App Kit, and work on the projects, agents and automations behind your apps.
+
 The hosted server works on every paid Taskade plan. It does not work on the Free plan. [Compare plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Create a Taskade account](https://www.taskade.com/signup?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp)
 
-Paste this to your agent:
+**One step.** Paste this to your agent:
 
 ```text
 Set up Taskade for me. Read and follow https://www.taskade.com/SKILL.md
 ```
+
+Or add the hosted server to any MCP client:
+
+```text
+https://www.taskade.com/mcp
+```
+
+[Connect your client](#connect-in-one-step) · [What you can do](#what-you-can-do) · [Example prompts](#example-prompts) · [FAQ](#faq) · [Hosted tools](#hosted-tools)
 
 </div>
 
@@ -87,6 +97,25 @@ ChatGPT, Windsurf, a client with no sign-in page, and a client that runs only lo
 
 ---
 
+## What you can do
+
+Describe the job in plain words. Your AI client picks the tools. Each row names the hosted tools that do the job. The full list is in [Hosted tools](#hosted-tools).
+
+| Job | What happens | Tools |
+|---|---|---|
+| **Build an app with Taskade EVE** | `build_app` sends your request to Taskade EVE, the builder inside Taskade. Nothing runs until you click Run in the open Taskade tab, and the build uses AI credits. `get_build` reports the progress. | `build_app`, `get_build` |
+| **Find and copy an App Kit** | `search_kits` finds a kit in the [Taskade App Factory](https://www.taskade.com/apps?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp). `clone_kit` copies it into a workspace as a new app. It shows a preview first and copies only after you confirm. A paid kit must be bought on its kit page first. | `search_kits`, `clone_kit` |
+| **Projects and tasks** | Read a project, create one from scratch or from a template, add tasks, set dates and notes, assign people, and complete or move tasks. | `list_spaces`, `list_projects`, `read_project`, `create_project`, `create_project_from_template`, `create_task`, `update_task`, `set_task_date`, `assign_task`, `complete_task` |
+| **Search and read** | `search` finds the projects that you can read, by their text. `fetch` returns one project as text. | `search`, `fetch` |
+| **AI agents** | Create an agent, attach a project or a media file as its knowledge, and ask it a question. `enable_public_agent_access` puts an agent on a public link, so anyone with the link can chat with it. | `create_agent`, `add_knowledge_project`, `add_knowledge_media`, `prompt_agent`, `enable_public_agent_access` |
+| **Automations** | `create_automation` makes an automation that starts Off, and `add_automation_step` adds a step at its end. `switch_automation` turns it On or Off after a preview that you confirm. `run_flow` runs an automation that starts "When asked", and `get_flow_runs` reads its runs. | `list_automation_pieces`, `create_automation`, `add_automation_step`, `switch_automation`, `run_flow`, `get_flow_runs` |
+| **App files and access** | `write_file` changes the source of a Taskade Genesis app. `app_access` reads who can use each list of an app, `app_users` sets its sign-up mode, and `set_app_list_private` makes one list more private. | `inspect_space`, `write_file`, `app_access`, `app_users`, `set_app_list_private` |
+| **Learn how Taskade fits together** | `learn_taskade` returns fixed guides with step-by-step recipes. It reads no workspace data. | `learn_taskade` |
+
+A tool that costs AI credits or acts outside the workspace is listed in [What costs or changes something](#what-costs-or-changes-something). You publish an app in Taskade, and you connect accounts there.
+
+---
+
 ## Hosted server or local package
 
 Taskade runs the hosted server. This repository does not build it. Most people need only the hosted server.
@@ -112,11 +141,13 @@ This repository holds:
 ## Contents
 
 - [Connect in one step](#connect-in-one-step)
+- [What you can do](#what-you-can-do)
 - [Hosted server or local package](#hosted-server-or-local-package)
 - [Agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-cursor)
 - [Taskade MCP server: quick start](#taskade-mcp-server-quick-start) (Claude, Claude Code, Codex, ChatGPT, Cursor, VS Code, Windsurf, other clients)
 - [Hosted tools](#hosted-tools)
 - [Example prompts](#example-prompts)
+- [FAQ](#faq)
 - [Troubleshooting](#troubleshooting)
 - [Local package (stdio)](#local-package-stdio)
 - [Local package tools](#local-package-tools)
@@ -411,6 +442,56 @@ The hosted server can edit the source of an existing app. On a live app, each `w
    Tools: `list_tasks`, `complete_task`, `complete_project`.
 5. **Edit a Taskade Genesis app.** "In my CRM app, read `app/src/App.tsx` and change the page title to Acme CRM."
    Tools: `inspect_space`, `write_file`.
+6. **Build an app with Taskade EVE.** "Build a client portal app in my Agency workspace where each client sees the status of their projects and sends a request. Send it to Taskade EVE."
+   Tools: `list_spaces`, `build_app`, `get_build`. You click Run in the open Taskade tab, and the build uses AI credits.
+7. **Copy an App Kit.** "Find an App Kit for a simple CRM and copy it into my Sales workspace."
+   Tools: `search_kits`, `list_spaces`, `clone_kit`. The client shows a preview, and the copy starts after you confirm.
+8. **Check your automations.** "Which of my automations in the Support workspace failed this week? Show the failed step of each run."
+   Tools: `list_automations`, `get_flow_runs`.
+
+---
+
+## FAQ
+
+### What is the Taskade MCP server?
+
+The Taskade MCP server is the official server that lets an AI client work in your Taskade workspace. Taskade runs it at `https://www.taskade.com/mcp`. Your client signs in with OAuth, then calls tools to read and change projects, tasks, AI agents, automations, App Kits and the files of a Taskade Genesis app. MCP is the Model Context Protocol, the open standard that connects an AI client to outside tools.
+
+### What is Taskade Genesis?
+
+[Taskade Genesis](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) builds apps with AI agents, automations and a workspace as the data layer. Taskade EVE, the builder inside Taskade, makes an app from your request. This repository lets your AI client send that request, copy an App Kit, and edit the files of an app.
+
+### Which AI clients work with it?
+
+Any client that connects to a remote MCP server over Streamable HTTP works. This README has the setup for Claude (desktop and web), Claude Code, Codex, ChatGPT, Cursor, VS Code and Windsurf. The [agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-cursor) also installs in GitHub Copilot CLI and Gemini CLI. A client that runs only local stdio servers can use the [`mcp-remote` bridge](#other-clients-and-servers-api-token) or the [local package](#local-package-stdio).
+
+### Do I need a paid plan?
+
+Yes, to reach a workspace. The hosted server works on every paid Taskade plan. A Free account can sign in, but the tools cannot reach a Free workspace: `list_spaces` hides it, and a workspace tool answers that the workspace needs a paid plan. In legacy mode, the local package works on any plan. See [Compare plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp).
+
+### What is the difference between the hosted server and the npm package?
+
+The hosted server runs at Taskade, and you install nothing. The npm package `@taskade/mcp-server` runs on your computer over stdio. By default, it forwards each request to the hosted server with your personal access token. Use the package only when your client runs local servers only, or when you need a REST API v1 operation of legacy mode. The [comparison table](#hosted-server-or-local-package) has the details.
+
+### How do I build a Taskade Genesis app from my AI client?
+
+Connect Taskade, then describe the app in plain words. Your client sends the request to Taskade EVE with `build_app`. Nothing runs until you click Run in the open Taskade tab. With no open tab, you get a link to open Taskade. The client follows the build with `get_build`, and the build uses AI credits. You publish the app in Taskade. To start from a finished app, ask your client to find an App Kit with `search_kits`.
+
+### What can the connection change, and is it safe?
+
+The connection acts with your Taskade account, so it can do only what your role allows in each workspace. You sign in with OAuth in your browser, and the server does not read your chat history with the AI client. Each tool declares whether it only reads or can change data, so your client can ask before a change. These tools change nothing until you confirm a preview: `clone_kit`, `publish_kit_version`, `delete_agent`, `switch_automation`, `edit_automation`, `app_users` and `set_app_list_private`. `build_app` runs nothing until you click Run. Other write tools, for example `write_file` and `delete_task`, act when the client calls them. The table [What costs or changes something](#what-costs-or-changes-something) lists the tools that use credits or change data. A personal access token can do everything that your account can do, so keep it secret.
+
+### Which actions use AI credits?
+
+`build_app` and `prompt_agent` use AI credits. A run that `run_flow` starts uses credits for each AI step. `switch_automation` can turn on an automation whose AI steps use credits. A copy from `clone_kit` turns on each finished automation of the kit that starts on a schedule or on a Taskade event, so its AI steps can use credits. See [What costs or changes something](#what-costs-or-changes-something).
+
+### Where can I learn more?
+
+- [Taskade MCP docs](https://www.taskade.com/docs/mcp?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp): the guides for the hosted server and the local package.
+- [Taskade App Factory](https://www.taskade.com/apps?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp): browse App Kits that you can copy.
+- [Create with Taskade EVE](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp): build a Taskade Genesis app from a prompt.
+- [taskade/skills](https://github.com/taskade/skills): the home of the agent skills.
+- [Pricing](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp): compare the Taskade plans.
 
 ---
 
@@ -785,9 +866,9 @@ Taskade MCP gives your AI assistant **access to your workspace**: projects, task
   │     Taskade MCP Server           │
   │     projects, tasks, agents      │
   └──────────────────────────────────┘
-       ↓              ↓            ↓
-  folderCreateAgent  agentKnowledge  agentPublicAccess
-  (creates agent)    (attaches docs)  (publishes it)
+       ↓                  ↓                       ↓
+  create_agent    add_knowledge_project   enable_public_agent_access
+  (creates it)    (attaches docs)         (public link)
                          ↓
   Result: Live AI chatbot trained on your data
 ```
@@ -983,7 +1064,7 @@ Works with any OpenAPI 3.0+ spec. Generate MCP tools for your own APIs in minute
 
 [Taskade](https://www.taskade.com/?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) ([Y Combinator S19](https://www.ycombinator.com/companies/taskade)) is the AI-native workspace for building apps, deploying agents, and automating workflows from a single prompt. **150,000+ apps built.**
 
-- **Taskade Genesis apps:** build complete apps from prompts. Dashboards, CRMs, portals, forms, deployed instantly. [Try it →](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp)
+- **Taskade Genesis apps:** build complete apps from prompts. Dashboards, CRMs, portals and forms. [Try it →](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp)
 - **AI Agents:** custom agents with built-in tools, persistent memory, multi-agent teams, public embedding
 - **Automations:** no-code workflow automation with 100+ integrations, branching, looping, filtering
 - **Real-time Collaboration:** multiplayer workspace with chat, video, and multiple project views
