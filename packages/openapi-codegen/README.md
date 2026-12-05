@@ -91,3 +91,5 @@ setupTools(this, {
     },
 });
 ```
+
+A success response with no body, for example a 204 No Content, reaches the handler as `null`. Without a handler, the tool result is the text `null`.
