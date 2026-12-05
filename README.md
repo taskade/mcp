@@ -362,6 +362,8 @@ Windsurf is now Devin Desktop. Add this to `~/.config/devin/mcp_config.json` (`%
 
 If Devin Desktop does not open a sign-in page, add the `headers` block from the next section.
 
+An older Windsurf install reads `~/.codeium/windsurf/mcp_config.json`, and its field for the server address is `serverUrl`, not `url`.
+
 ### Other clients and servers (API token)
 
 A client that cannot do OAuth sends a Taskade personal access token as a Bearer token. Create the token in [Taskade Settings > API](https://www.taskade.com/settings/api).
@@ -712,6 +714,8 @@ Windsurf is now Devin Desktop. Add this to `~/.config/devin/mcp_config.json` (`%
   }
 }
 ```
+
+An older Windsurf install reads `~/.codeium/windsurf/mcp_config.json`. The block is the same.
 
 ### 6. Cline
 
