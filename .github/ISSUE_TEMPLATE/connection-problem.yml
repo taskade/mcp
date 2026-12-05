@@ -1,0 +1,51 @@
+name: A client cannot connect, or a tool fails
+description: The hosted server or the local package does not connect, sign-in fails, or a tool returns an error
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        First read [Troubleshooting](https://github.com/taskade/mcp#troubleshooting). Run `npx @taskade/cli doctor`. It changes nothing on your machine.
+        Never paste a personal access token or an OAuth token in an issue.
+  - type: dropdown
+    id: path
+    attributes:
+      label: Server
+      options:
+        - Hosted server (https://www.taskade.com/mcp)
+        - Local package, default mode (npx -y @taskade/mcp-server)
+        - Local package, legacy mode (--legacy)
+        - I do not know
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: Client
+      description: For example Claude Code, Cursor, VS Code, Codex or ChatGPT, with the version
+    validations:
+      required: true
+  - type: dropdown
+    id: plan
+    attributes:
+      label: Plan of the workspace
+      description: The hosted server and the default mode of the local package need a paid plan.
+      options:
+        - A paid plan
+        - Free
+        - I do not know
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The step that failed, the tool name, and the exact error message
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of npx @taskade/cli doctor
+      description: Remove private data before you paste it.
+      render: text
