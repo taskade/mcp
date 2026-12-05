@@ -20,13 +20,23 @@ Or add the hosted server to a client that connects to remote MCP servers:
 https://www.taskade.com/mcp
 ```
 
-Or run the local package in a client that runs only local servers. It needs a [personal access token](https://www.taskade.com/settings/api):
+Or add the local package to a client that runs only local servers. It needs a [personal access token](https://www.taskade.com/settings/api):
 
-```bash
-TASKADE_API_KEY="your-api-key-here" npx -y @taskade/mcp-server
+```json
+{
+  "mcpServers": {
+    "taskade": {
+      "command": "npx",
+      "args": ["-y", "@taskade/mcp-server"],
+      "env": {
+        "TASKADE_API_KEY": "your-api-key-here"
+      }
+    }
+  }
+}
 ```
 
-The package forwards to the hosted server, so it needs a paid plan too. Add `--legacy` to serve the tools of version 0.2 on any plan. See [Hosted server or local package](#hosted-server-or-local-package).
+The package forwards to the hosted server, so it needs a paid plan too. Add `"--legacy"` to `args` to serve the tools of version 0.2 on any plan. The file and the steps for each client are in [Local package (stdio)](#local-package-stdio).
 
 [Connect your client](#connect-in-one-step) · [What you can do](#what-you-can-do) · [Example prompts](#example-prompts) · [FAQ](#faq) · [Hosted tools](#hosted-tools)
 
@@ -35,14 +45,6 @@ The package forwards to the hosted server, so it needs a paid plan too. Add `--l
 ## Connect in one step
 
 The hosted server is `https://www.taskade.com/mcp`. You install nothing. Your client opens a Taskade sign-in page once.
-
-**Skills for any coding agent**
-
-```bash
-npx skills add taskade/skills
-```
-
-This installs the Taskade skills from [taskade/skills](https://github.com/taskade/skills), their home, into the agents that you pick. It installs the skills only, so also add the hosted server to the agent with a step below.
 
 **Claude Code**
 
@@ -102,6 +104,14 @@ npx @taskade/cli plug <client>
 The client is `claude-code`, `codex`, `cursor`, `vscode` or `claude-desktop`. The [CLI](https://github.com/taskade/cli) shows the change and asks before it writes anything.
 
 ChatGPT, Windsurf, a client with no sign-in page, and a client that runs only local servers: see [the setup for each client](#taskade-mcp-server-quick-start).
+
+**Optional: Taskade skills for any coding agent**
+
+```bash
+npx skills add taskade/skills
+```
+
+This command installs skill files, not the server. It copies the Taskade skills from [taskade/skills](https://github.com/taskade/skills), their home, into the agents that you pick. Connect the hosted server to the agent with a step above.
 
 <div align="center">
 
@@ -338,19 +348,19 @@ Start the server from `mcp.json`, and sign in when VS Code asks. Use the Taskade
 
 ### Windsurf
 
-Add this to `~/.codeium/windsurf/mcp_config.json`:
+Windsurf is now Devin Desktop. Add this to `~/.config/devin/mcp_config.json` (`%AppData%\devin\mcp_config.json` on Windows):
 
 ```json
 {
   "mcpServers": {
     "taskade": {
-      "serverUrl": "https://www.taskade.com/mcp"
+      "url": "https://www.taskade.com/mcp"
     }
   }
 }
 ```
 
-If Windsurf does not open a sign-in page, add the `headers` block from the next section.
+If Devin Desktop does not open a sign-in page, add the `headers` block from the next section.
 
 ### Other clients and servers (API token)
 
@@ -687,7 +697,7 @@ This file holds your token. A repository can commit a `.cursor/mcp.json` file, s
 
 ### 5. Windsurf
 
-Add to `~/.codeium/windsurf/mcp_config.json` (or **Settings → Cascade → MCP → Add Server**):
+Windsurf is now Devin Desktop. Add this to `~/.config/devin/mcp_config.json` (`%AppData%\devin\mcp_config.json` on Windows):
 
 ```json
 {
@@ -1153,7 +1163,7 @@ Help us improve MCP tools, OpenAPI workflows, and agent capabilities.
 - [Agent skill (`SKILL.md`)](https://www.taskade.com/SKILL.md) · [llms.txt index](https://www.taskade.com/llms.txt) · [Developer docs](https://github.com/taskade/docs)
 - [Awesome Vibe Coding](https://github.com/taskade/awesome-vibe-coding) — curated vibe-coding tools, MCP servers, and agent skills
 - [Taskade Docs](https://docs.taskade.com) ([source](https://github.com/taskade/docs)) — developer documentation and API reference
-- [Taskade integrations](https://github.com/taskade/integrations): the open source Taskade app for Zapier, built on the Taskade API and signed webhooks
+- [Taskade integrations](https://github.com/taskade/integrations): the open source Taskade apps for Zapier, n8n and Make, built on the Taskade API and signed webhooks
 - [Taskade node for n8n](https://github.com/taskade/n8n-nodes-taskade): the `n8n-nodes-taskade` community node, with Taskade actions and a Taskade Trigger
 - [Taskade CLI](https://github.com/taskade/cli): `npx @taskade/cli plug <client>` connects a client to the hosted server, and `npx @taskade/cli doctor` checks the connection
 - [Taskade on GitHub](https://github.com/taskade): org home and open source repos
