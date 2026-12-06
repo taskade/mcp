@@ -122,7 +122,7 @@ await generateMcpTools({
 });
 ```
 
-Run it with `npx tsx generate-mcp-tools.ts`. `specPath` is a file path or an http(s) URL. A relative `specPath` or `outputPath` is resolved against the working directory. (`__dirname` exists only in a CommonJS project.) The generated setup function is named `registerTools`; set `exportName` to choose another name.
+Run it with `npx tsx generate-mcp-tools.ts`. The snippet uses top-level `await`, so it runs in an ES module project (`"type": "module"` in `package.json`). In a CommonJS project, put the call inside an `async function main()` and call `main()`. `specPath` is a file path or an http(s) URL. A relative `specPath` or `outputPath` is resolved against the working directory. (`__dirname` exists only in a CommonJS project.) The generated setup function is named `registerTools`; set `exportName` to choose another name.
 
 ### Choose the operations
 
