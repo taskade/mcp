@@ -57,6 +57,8 @@ export const prepareToolCallOperation = (
 ): ExecuteToolCallOpenApiOperationCbPayload => {
   const queryParamKeys = new Set(operation.queryParamKeys ?? []);
   const pathParamKeys = new Set(operation.pathParamKeys ?? []);
+  const method = operation.method.toUpperCase();
+  const allowsBody = method !== 'GET' && method !== 'HEAD';
 
   const queryParams: Record<string, string> = {};
   const pathParams: Record<string, string> = {};
@@ -68,9 +70,9 @@ export const prepareToolCallOperation = (
       queryParams[key] = value;
     } else if (pathParamKeys.has(key)) {
       pathParams[key] = value;
-    } else if (value !== undefined) {
-      // Omit undefined keys so a GET/HEAD call with an optional parameter does
-      // not get a "{}" body, which fetch rejects. Explicit null stays in the body.
+    } else if (allowsBody && value !== undefined) {
+      // Never attach a body on GET/HEAD (fetch throws), and omit undefined keys so
+      // omitted optional properties never produce "{}". Explicit null stays in POST/PATCH bodies.
       body[key] = value;
     }
   }

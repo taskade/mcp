@@ -41,12 +41,12 @@ describe('prepareToolCallOperation', () => {
     expect(result.headers['Content-Type']).toBeUndefined();
   });
 
-  it('omits undefined keys instead of building an empty JSON body, while keeping null', () => {
+  it('omits body on GET/HEAD (even for null/extra keys) and skips undefined keys while keeping null on POST', () => {
     const getResult = prepareToolCallOperation({
       name: 'projectGet',
       path: '/projects/{projectId}',
       method: 'GET',
-      input: { projectId: 'p1', optionalFilter: undefined },
+      input: { projectId: 'p1', optionalFilter: undefined, extraNull: null },
       pathParamKeys: ['projectId'],
       queryParamKeys: [],
     });
@@ -205,7 +205,7 @@ describe('OpenAPIToolRuntimeConfig.executeToolCall with real fetch', () => {
         name: 'projectGet',
         path: '/projects/{projectId}',
         method: 'GET',
-        input: { projectId: 'p1', optionalFilter: undefined },
+        input: { projectId: 'p1', optionalFilter: undefined, extraNull: null },
         pathParamKeys: ['projectId'],
         queryParamKeys: [],
       });
