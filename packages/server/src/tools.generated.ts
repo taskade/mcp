@@ -122,22 +122,30 @@ export type OpenAPIToolRuntimeConfigOpts = {
   responseNormalizers?: Record<string, (data: any) => unknown>;
 };
 
+// A handler configured for this operation; inherited Object members such as `toString` are not handlers.
+const ownHandler = <T>(handlers: Record<string, T> | undefined, name: string): T | undefined =>
+  handlers && Object.prototype.hasOwnProperty.call(handlers, name) ? handlers[name] : undefined;
+
 export class OpenAPIToolRuntimeConfig {
   config: OpenAPIToolRuntimeConfigOpts;
 
   constructor(config: OpenAPIToolRuntimeConfigOpts) {
-    if (config.url && config.baseUrl && config.url !== config.baseUrl) {
+    if (config.url !== undefined && config.baseUrl !== undefined && config.url !== config.baseUrl) {
       throw new Error(
         'OpenAPIToolRuntimeConfig: "url" and "baseUrl" are set to different values. Set one of them.',
       );
     }
-    if (config.fetch && config.fetchFn && config.fetch !== config.fetchFn) {
+    if (
+      config.fetch !== undefined &&
+      config.fetchFn !== undefined &&
+      config.fetch !== config.fetchFn
+    ) {
       throw new Error(
         'OpenAPIToolRuntimeConfig: "fetch" and "fetchFn" are set to different functions. Set one of them.',
       );
     }
     for (const name of Object.keys(config.responseNormalizers ?? {})) {
-      if (config.normalizeResponse?.[name]) {
+      if (ownHandler(config.normalizeResponse, name)) {
         throw new Error(
           `OpenAPIToolRuntimeConfig: operation "${name}" is in both "normalizeResponse" and "responseNormalizers". Set one of them.`,
         );
@@ -180,7 +188,7 @@ export class OpenAPIToolRuntimeConfig {
     try {
       const response = await (this.config.executeToolCall?.(payload) ??
         this.defaultExecuteToolCall(payload));
-      return this.normaliseResponse(operation, response);
+      return await this.normaliseResponse(operation, response);
     } catch (error) {
       // Return a proper error result (instead of rethrowing) so the model gets a
       // clear, actionable failure message. Covers HTTP errors (thrown above) and
@@ -200,17 +208,20 @@ export class OpenAPIToolRuntimeConfig {
     }
   }
 
-  private normaliseResponse(operation: ToolCallOpenApiOperation, response: any): CallToolResult {
-    const normaliser = this.config.normalizeResponse?.[operation.name];
+  private async normaliseResponse(
+    operation: ToolCallOpenApiOperation,
+    response: any,
+  ): Promise<CallToolResult> {
+    const normaliser = ownHandler(this.config.normalizeResponse, operation.name);
 
     if (normaliser) {
       return normaliser(response);
     }
 
-    const dataNormaliser = this.config.responseNormalizers?.[operation.name];
+    const dataNormaliser = ownHandler(this.config.responseNormalizers, operation.name);
 
     if (dataNormaliser) {
-      const data = dataNormaliser(response);
+      const data = await dataNormaliser(response);
       return {
         content: [
           {
