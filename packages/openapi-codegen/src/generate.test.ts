@@ -84,6 +84,13 @@ const BASE_SPEC = {
   },
 };
 
+// The base spec with the `filter` parameter schema replaced by a $ref to `ref`.
+const specWithFilterRef = (ref: string) => {
+  const spec = structuredClone(BASE_SPEC);
+  spec.paths['/things'].get.parameters[0].schema = { $ref: ref };
+  return spec;
+};
+
 const writeSpec = (name: string, content: unknown) => {
   const file = path.join(SPEC_DIR, name);
   fs.writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
@@ -177,6 +184,40 @@ describe('generateMcpTools from a URL', () => {
 
     expect(output).toContain('FROM-COMPONENT');
     expect(toolNames(output)).toEqual(['listThings', 'createThing', 'deleteThing', 'adminStats']);
+  });
+
+  it('refuses a $ref to a local file and writes nothing', async () => {
+    const secret = writeSpec('secret.yaml', 'type: string\ndescription: LOCAL-SECRET\n');
+    const { origin } = await serve(specWithFilterRef(pathToFileURL(secret).href));
+    const file = outputFile('file-ref.ts');
+
+    const error = await generateMcpTools({
+      specPath: `${origin}/openapi.json`,
+      outputPath: file,
+    }).catch((e: unknown) => e as Error);
+
+    expect(error.message).toMatch(
+      `generateMcpTools: the spec at ${origin}/openapi.json has a $ref to another document.`,
+    );
+    expect(error.message).not.toContain('LOCAL-SECRET');
+    expect(fs.existsSync(file)).toBe(false);
+  });
+
+  it('refuses a $ref to another address without requesting it, and writes nothing', async () => {
+    const other = await serve({ type: 'string', description: 'OTHER-ADDRESS' });
+    const { origin } = await serve(specWithFilterRef(`${other.origin}/meta.json`));
+    const file = outputFile('http-ref.ts');
+
+    const error = await generateMcpTools({
+      specPath: `${origin}/openapi.json`,
+      outputPath: file,
+    }).catch((e: unknown) => e as Error);
+
+    expect(error.message).toMatch(
+      `generateMcpTools: the spec at ${origin}/openapi.json has a $ref to another document.`,
+    );
+    expect(other.requests).toEqual([]);
+    expect(fs.existsSync(file)).toBe(false);
   });
 });
 
