@@ -24,8 +24,14 @@ export type GenerateMcpToolsOpts = {
  * Returns the generated source, and writes it to `outputPath` when one is given.
  */
 export const generateMcpTools = async (opts: GenerateMcpToolsOpts): Promise<string> => {
-  const specFile = path.resolve(process.cwd(), opts.specPath);
-  const document = (await dereference(specFile)) as OpenApiDocument;
+  const isUrl = /^https?:\/\//i.test(opts.specPath);
+  // A spec from a URL may only use references inside the same document, so that it cannot
+  // pull a local file or another address into the generated code.
+  const document = (
+    isUrl
+      ? await dereference(opts.specPath, { resolve: { file: false, external: false } })
+      : await dereference(path.resolve(process.cwd(), opts.specPath))
+  ) as OpenApiDocument;
 
   if (Array.isArray(opts.allowOperations)) {
     const names = new Set(parseOpenApi(document.paths ?? {}).map((tool) => tool.name));

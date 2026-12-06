@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -18,10 +20,35 @@ const SPEC_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'generate-mcp-tools-'));
 fs.mkdirSync(path.join(PACKAGE_DIR, '.cache'), { recursive: true });
 const OUT_DIR = fs.mkdtempSync(path.join(PACKAGE_DIR, '.cache', 'blog-flow-'));
 
-afterAll(() => {
+const servers: http.Server[] = [];
+
+afterAll(async () => {
   fs.rmSync(SPEC_DIR, { recursive: true, force: true });
   fs.rmSync(OUT_DIR, { recursive: true, force: true });
+  await Promise.all(
+    servers.map(
+      (server) =>
+        new Promise<void>((resolve) => {
+          server.closeAllConnections();
+          server.close(() => resolve());
+        }),
+    ),
+  );
 });
+
+// A local HTTP server that answers every request with the same status and body.
+const serve = async (body: unknown, status = 200) => {
+  const requests: string[] = [];
+  const server = http.createServer((req, res) => {
+    requests.push(req.url ?? '');
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(typeof body === 'string' ? body : JSON.stringify(body));
+  });
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return { origin: `http://127.0.0.1:${port}`, requests };
+};
 
 const OK = { '200': { description: 'ok' } };
 
@@ -139,6 +166,17 @@ describe('generateMcpTools allowOperations', () => {
       'generateMcpTools: allowOperations names operations that are not in the spec: nope.',
     );
     expect(fs.existsSync(file)).toBe(false);
+  });
+});
+
+describe('generateMcpTools from a URL', () => {
+  it('loads a spec over http and resolves its internal $ref', async () => {
+    const { origin } = await serve(BASE_SPEC);
+
+    const output = await generateMcpTools({ specPath: `${origin}/openapi.json` });
+
+    expect(output).toContain('FROM-COMPONENT');
+    expect(toolNames(output)).toEqual(['listThings', 'createThing', 'deleteThing', 'adminStats']);
   });
 });
 
