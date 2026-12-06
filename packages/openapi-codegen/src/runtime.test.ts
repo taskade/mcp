@@ -99,6 +99,49 @@ describe('OpenAPIToolRuntimeConfig.executeToolCall', () => {
   });
 });
 
+describe('OpenAPIToolRuntimeConfig option names', () => {
+  it('accepts url and baseUrl when they are equal', () => {
+    expect(
+      () =>
+        new OpenAPIToolRuntimeConfig({
+          url: 'https://example.com',
+          baseUrl: 'https://example.com',
+        }),
+    ).not.toThrow();
+  });
+
+  it('refuses url and baseUrl with different values', () => {
+    expect(
+      () =>
+        new OpenAPIToolRuntimeConfig({ url: 'https://example.com', baseUrl: 'https://other.com' }),
+    ).toThrow(
+      'OpenAPIToolRuntimeConfig: "url" and "baseUrl" are set to different values. Set one of them.',
+    );
+  });
+
+  it('refuses fetch and fetchFn set to different functions', () => {
+    expect(
+      () =>
+        new OpenAPIToolRuntimeConfig({
+          url: 'https://example.com',
+          fetch: fakeFetch(200, {}),
+          fetchFn: fakeFetch(200, {}),
+        }),
+    ).toThrow(
+      'OpenAPIToolRuntimeConfig: "fetch" and "fetchFn" are set to different functions. Set one of them.',
+    );
+  });
+
+  it('reports a missing url or baseUrl as a failed tool call', async () => {
+    const config = new OpenAPIToolRuntimeConfig({ fetch: fakeFetch(200, {}) });
+
+    const result = await config.executeToolCall(op);
+
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain('\\"url\\" (or \\"baseUrl\\") is not defined');
+  });
+});
+
 // These tests use the Response class of Node, so that `json()` behaves as with a real fetch:
 // it throws on an empty body.
 describe('OpenAPIToolRuntimeConfig.executeToolCall with the Response class of Node', () => {

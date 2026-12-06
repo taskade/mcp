@@ -104,6 +104,10 @@ export type OpenAPIToolRuntimeConfigOpts = {
   fetch?: (...args: any[]) => Promise<any>;
   headers?: Record<string, string>;
 
+  // other names for `url` and `fetch`; `fetchFn` is called as fetchFn(url, init)
+  baseUrl?: string;
+  fetchFn?: (...args: any[]) => Promise<any>;
+
   // custom implementation of the tool call
   executeToolCall?: ExecuteToolCallOpenApiOperationCb;
   normalizeResponse?: Record<string, (response: any) => CallToolResult>;
@@ -113,6 +117,16 @@ export class OpenAPIToolRuntimeConfig {
   config: OpenAPIToolRuntimeConfigOpts;
 
   constructor(config: OpenAPIToolRuntimeConfigOpts) {
+    if (config.url && config.baseUrl && config.url !== config.baseUrl) {
+      throw new Error(
+        'OpenAPIToolRuntimeConfig: "url" and "baseUrl" are set to different values. Set one of them.',
+      );
+    }
+    if (config.fetch && config.fetchFn && config.fetch !== config.fetchFn) {
+      throw new Error(
+        'OpenAPIToolRuntimeConfig: "fetch" and "fetchFn" are set to different functions. Set one of them.',
+      );
+    }
     this.config = config;
   }
 
@@ -188,15 +202,16 @@ export class OpenAPIToolRuntimeConfig {
   }
 
   get baseUrl() {
-    if (this.config.url) {
-      return this.config.url;
+    const url = this.config.url ?? this.config.baseUrl;
+    if (url) {
+      return url;
     }
 
-    throw new Error('"url" is not defined');
+    throw new Error('"url" (or "baseUrl") is not defined');
   }
 
   get fetch() {
-    const fetch = this.config.fetch ?? globalThis.fetch;
+    const fetch = this.config.fetch ?? this.config.fetchFn ?? globalThis.fetch;
 
     if (!fetch) {
       throw new Error('fetch is not defined');

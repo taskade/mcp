@@ -24,9 +24,11 @@ describe('generateMcpTools blog flow', () => {
     const { registerTools } = await import(pathToFileURL(file).href);
     const server = new McpServer({ name: 'blog', version: '1.0.0' });
     const calls: FetchCall[] = [];
+    const record = recordingFetch(calls, { items: [{ id: 'p1' }] });
     registerTools(server, {
-      url: 'https://api.example.com',
-      fetch: recordingFetch(calls, { items: [{ id: 'p1' }] }),
+      baseUrl: 'https://api.example.com',
+      fetchFn: async (url: string, init: any) =>
+        record(url, { ...init, headers: { ...init?.headers, Authorization: 'Bearer test' } }),
     });
     const client = await connect(server);
 
@@ -36,6 +38,7 @@ describe('generateMcpTools blog flow', () => {
     const result = await client.callTool({ name: 'listThings', arguments: {} });
     expect(result.content).toEqual([{ type: 'text', text: '{"items":[{"id":"p1"}]}' }]);
     expect(calls.map((call) => call.url)).toEqual(['https://api.example.com/things']);
+    expect(calls[0].init.headers?.Authorization).toBe('Bearer test');
     await client.close();
   });
 });
