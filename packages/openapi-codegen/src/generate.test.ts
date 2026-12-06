@@ -306,6 +306,27 @@ describe('generateMcpTools errors', () => {
   });
 });
 
+describe('generateMcpTools paths check', () => {
+  it('rejects a spec whose paths is an array, and writes nothing', async () => {
+    const specPath = writeSpec('paths-array.json', { ...BASE_SPEC, paths: [] });
+    const file = outputFile('paths-array.ts');
+
+    await expect(generateMcpTools({ specPath, outputPath: file })).rejects.toThrow(
+      `generateMcpTools: the spec at ${specPath} has no paths object.`,
+    );
+    expect(fs.existsSync(file)).toBe(false);
+  });
+
+  it('accepts an empty paths object and generates no tools', async () => {
+    const specPath = writeSpec('paths-empty.json', { ...BASE_SPEC, paths: {} });
+
+    const output = await generateMcpTools({ specPath });
+
+    expect(output).toContain('export const registerTools');
+    expect(toolNames(output)).toEqual([]);
+  });
+});
+
 describe('generateMcpTools from a file', () => {
   it('reads a YAML spec and resolves a $ref to a sibling file', async () => {
     writeSpec('shared.yaml', 'type: string\ndescription: FROM-SIBLING\n');

@@ -93,8 +93,14 @@ export const generateMcpTools = async (opts: GenerateMcpToolsOpts): Promise<stri
     );
   }
 
+  const { paths } = document;
+  if (typeof paths !== 'object' || paths == null || Array.isArray(paths)) {
+    const shown = isUrl ? safeUrl(opts.specPath) : path.resolve(process.cwd(), opts.specPath);
+    throw new Error(`generateMcpTools: the spec at ${shown} has no paths object.`);
+  }
+
   if (Array.isArray(opts.allowOperations)) {
-    const names = new Set(parseOpenApi(document.paths ?? {}).map((tool) => tool.name));
+    const names = new Set(parseOpenApi(paths).map((tool) => tool.name));
     const unknown = opts.allowOperations.filter((name) => !names.has(name));
     if (unknown.length > 0) {
       throw new Error(
