@@ -116,6 +116,16 @@ describe('generateMcpTools allowOperations', () => {
     expect(toolNames(output)).toEqual(['listThings', 'createThing']);
   });
 
+  it('filters with a predicate on the operation name, method and path', async () => {
+    const output = await generateMcpTools({
+      specPath: writeSpec('allow-predicate.json', BASE_SPEC),
+      allowOperations: (_name: string, method: string, operationPath: string) =>
+        method !== 'delete' && !operationPath.startsWith('/admin'),
+    });
+
+    expect(toolNames(output)).toEqual(['listThings', 'createThing']);
+  });
+
   it('rejects a list that names an operation the spec does not have, and writes nothing', async () => {
     const file = outputFile('unknown-name.ts');
 

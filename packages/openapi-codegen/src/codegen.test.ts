@@ -135,6 +135,21 @@ describe('codegen operation filter', () => {
 
     expect(toolNames(output)).toEqual(['thingList', 'thingDelete']);
   });
+
+  it('calls a filter function with the operation name, method and path', async () => {
+    const calls: string[][] = [];
+
+    await codegen({
+      document,
+      isActionsEnabled: (name: string, method: string, path: string) => {
+        calls.push([name, method, path]);
+        return true;
+      },
+    });
+
+    expect(calls).toContainEqual(['thingList', 'get', '/things']);
+    expect(calls).toContainEqual(['thingDelete', 'delete', '/things/{thingId}']);
+  });
 });
 
 describe('codegen tool titles', () => {

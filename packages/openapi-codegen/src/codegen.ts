@@ -6,7 +6,9 @@ import { fileURLToPath } from 'url';
 
 import { ParsedTool, parseOpenApi } from './parser.js';
 
-export type IsActionsEnabledOpt = Array<string> | ((actionName: string) => boolean);
+export type IsActionsEnabledOpt =
+  | Array<string>
+  | ((actionName: string, method: string, path: string) => boolean);
 
 type ActionConfig = Partial<{
   title: string;
@@ -36,11 +38,11 @@ const ANNOTATION_HINT_KEYS = [
   'openWorldHint',
 ] as const;
 
-const isActionsEnabled = (isActionsEnabledOpt: IsActionsEnabledOpt, actionName: string) => {
+const isActionsEnabled = (isActionsEnabledOpt: IsActionsEnabledOpt, tool: ParsedTool) => {
   if (typeof isActionsEnabledOpt === 'function') {
-    return isActionsEnabledOpt(actionName);
+    return isActionsEnabledOpt(tool.name, tool.method, tool.path);
   }
-  return isActionsEnabledOpt.includes(actionName);
+  return isActionsEnabledOpt.includes(tool.name);
 };
 
 const generateToolInputFromParsedTool = (
@@ -113,7 +115,7 @@ export const codegen = async (opts: CodegenOpts) => {
     `;
 
   tools.forEach((tool) => {
-    if (opts.isActionsEnabled && !isActionsEnabled(opts.isActionsEnabled, tool.name)) {
+    if (opts.isActionsEnabled && !isActionsEnabled(opts.isActionsEnabled, tool)) {
       return;
     }
 
