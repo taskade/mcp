@@ -1,0 +1,145 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { generateMcpTools } from './index';
+
+const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url));
+
+// Spec files go to the system temp folder. Generated files that a test imports go under the
+// package's .cache folder, so that zod and the MCP SDK resolve from the workspace.
+const SPEC_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'generate-mcp-tools-'));
+fs.mkdirSync(path.join(PACKAGE_DIR, '.cache'), { recursive: true });
+const OUT_DIR = fs.mkdtempSync(path.join(PACKAGE_DIR, '.cache', 'blog-flow-'));
+
+afterAll(() => {
+  fs.rmSync(SPEC_DIR, { recursive: true, force: true });
+  fs.rmSync(OUT_DIR, { recursive: true, force: true });
+});
+
+const OK = { '200': { description: 'ok' } };
+
+const BASE_SPEC = {
+  openapi: '3.0.0',
+  info: { title: 'Things API', version: '1.0.0' },
+  paths: {
+    '/things': {
+      get: {
+        operationId: 'listThings',
+        description: 'List things',
+        parameters: [
+          { name: 'filter', in: 'query', schema: { $ref: '#/components/schemas/Filter' } },
+        ],
+        responses: OK,
+      },
+      post: { operationId: 'createThing', description: 'Create a thing', responses: OK },
+    },
+    '/things/{thingId}': {
+      delete: {
+        operationId: 'deleteThing',
+        description: 'Delete a thing',
+        parameters: [{ name: 'thingId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: OK,
+      },
+    },
+    '/admin/stats': {
+      get: { operationId: 'adminStats', description: 'Read admin stats', responses: OK },
+    },
+  },
+  components: {
+    schemas: { Filter: { type: 'string', description: 'FROM-COMPONENT' } },
+  },
+};
+
+const writeSpec = (name: string, content: unknown) => {
+  const file = path.join(SPEC_DIR, name);
+  fs.writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
+  return file;
+};
+
+const outputFile = (name: string) => path.join(OUT_DIR, name);
+
+type FetchCall = { url: string; init: { headers?: Record<string, string> } };
+
+const recordingFetch = (calls: FetchCall[], body: unknown) => async (url: string, init: any) => {
+  calls.push({ url, init });
+  return new Response(JSON.stringify(body), { status: 200 });
+};
+
+const connect = async (server: McpServer) => {
+  const client = new Client({ name: 'test-client', version: '0.0.0' });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+  return client;
+};
+
+describe('generateMcpTools blog flow', () => {
+  it('generates tools from a spec file, registers them and calls one', async () => {
+    const file = outputFile('tools.generated.ts');
+    await generateMcpTools({ specPath: writeSpec('flow.json', BASE_SPEC), outputPath: file });
+
+    const { registerTools } = await import(pathToFileURL(file).href);
+    const server = new McpServer({ name: 'blog', version: '1.0.0' });
+    const calls: FetchCall[] = [];
+    registerTools(server, {
+      url: 'https://api.example.com',
+      fetch: recordingFetch(calls, { items: [{ id: 'p1' }] }),
+    });
+    const client = await connect(server);
+
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name)).toContain('listThings');
+
+    const result = await client.callTool({ name: 'listThings', arguments: {} });
+    expect(result.content).toEqual([{ type: 'text', text: '{"items":[{"id":"p1"}]}' }]);
+    expect(calls.map((call) => call.url)).toEqual(['https://api.example.com/things']);
+    await client.close();
+  });
+});
+
+describe('generateMcpTools from a file', () => {
+  it('reads a YAML spec and resolves a $ref to a sibling file', async () => {
+    writeSpec('shared.yaml', 'type: string\ndescription: FROM-SIBLING\n');
+    const specPath = writeSpec(
+      'spec.yaml',
+      [
+        'openapi: 3.0.0',
+        'info: { title: Yaml API, version: 1.0.0 }',
+        'paths:',
+        '  /things:',
+        '    get:',
+        '      operationId: listThings',
+        '      parameters:',
+        '        - name: filter',
+        '          in: query',
+        "          schema: { $ref: './shared.yaml' }",
+        '      responses: { "200": { description: ok } }',
+        '',
+      ].join('\n'),
+    );
+
+    const output = await generateMcpTools({ specPath });
+
+    expect(output).toContain('FROM-SIBLING');
+    expect(output).toContain('"listThings"');
+  });
+
+  it('uses a custom export name and writes the returned source to outputPath', async () => {
+    const file = outputFile('custom-name.ts');
+
+    const output = await generateMcpTools({
+      specPath: writeSpec('custom-name.json', BASE_SPEC),
+      outputPath: file,
+      exportName: 'setupMyTools',
+    });
+
+    expect(output).toContain('export const setupMyTools');
+    expect(fs.readFileSync(file, 'utf8')).toBe(output);
+  });
+});

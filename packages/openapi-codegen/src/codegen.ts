@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 
 import { ParsedTool, parseOpenApi } from './parser.js';
 
-type IsActionsEnabledOpt = Array<string> | ((actionName: string) => boolean);
+export type IsActionsEnabledOpt = Array<string> | ((actionName: string) => boolean);
 
 type ActionConfig = Partial<{
   title: string;

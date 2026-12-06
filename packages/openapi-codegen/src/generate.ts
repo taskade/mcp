@@ -1,0 +1,33 @@
+import { dereference } from '@readme/openapi-parser';
+import path from 'path';
+
+import { codegen, IsActionsEnabledOpt } from './codegen.js';
+
+export type AllowOperations = IsActionsEnabledOpt;
+
+export type GenerateMcpToolsOpts = {
+  /** A file path, resolved against the working directory, or an http(s) URL. */
+  specPath: string;
+  /** Where to write the generated tools. Without it, only the source is returned. */
+  outputPath?: string;
+  /** The operations to expose: a list of operation names, or a filter function. */
+  allowOperations?: AllowOperations;
+  /** Name of the generated setup function. Defaults to `registerTools`. */
+  exportName?: string;
+};
+
+/**
+ * Reads an OpenAPI spec from a file or a URL, dereferences it, and generates the MCP tools.
+ * Returns the generated source, and writes it to `outputPath` when one is given.
+ */
+export const generateMcpTools = async (opts: GenerateMcpToolsOpts): Promise<string> => {
+  const specFile = path.resolve(process.cwd(), opts.specPath);
+  const document = await dereference(specFile);
+
+  return codegen({
+    document: document as Parameters<typeof codegen>[0]['document'],
+    path: opts.outputPath,
+    isActionsEnabled: opts.allowOperations,
+    exportName: opts.exportName ?? 'registerTools',
+  });
+};
