@@ -111,6 +111,8 @@ export type OpenAPIToolRuntimeConfigOpts = {
   // custom implementation of the tool call
   executeToolCall?: ExecuteToolCallOpenApiOperationCb;
   normalizeResponse?: Record<string, (response: any) => CallToolResult>;
+  // per operation: change the response data, which is then returned as JSON text
+  responseNormalizers?: Record<string, (data: any) => unknown>;
 };
 
 export class OpenAPIToolRuntimeConfig {
@@ -126,6 +128,13 @@ export class OpenAPIToolRuntimeConfig {
       throw new Error(
         'OpenAPIToolRuntimeConfig: "fetch" and "fetchFn" are set to different functions. Set one of them.',
       );
+    }
+    for (const name of Object.keys(config.responseNormalizers ?? {})) {
+      if (config.normalizeResponse?.[name]) {
+        throw new Error(
+          `OpenAPIToolRuntimeConfig: operation "${name}" is in both "normalizeResponse" and "responseNormalizers". Set one of them.`,
+        );
+      }
     }
     this.config = config;
   }
@@ -189,6 +198,15 @@ export class OpenAPIToolRuntimeConfig {
 
     if (normaliser) {
       return normaliser(response);
+    }
+
+    const dataNormaliser = this.config.responseNormalizers?.[operation.name];
+
+    if (dataNormaliser) {
+      const data = dataNormaliser(response);
+      return {
+        content: [{ type: 'text', text: JSON.stringify(data === undefined ? null : data) }],
+      };
     }
 
     return {

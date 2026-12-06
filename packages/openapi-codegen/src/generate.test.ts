@@ -29,6 +29,10 @@ describe('generateMcpTools blog flow', () => {
       baseUrl: 'https://api.example.com',
       fetchFn: async (url: string, init: any) =>
         record(url, { ...init, headers: { ...init?.headers, Authorization: 'Bearer test' } }),
+      responseNormalizers: {
+        listThings: (data: { items: Array<{ id: string }> }) =>
+          data.items.map((p) => ({ ...p, url: `https://app.example.com/projects/${p.id}` })),
+      },
     });
     const client = await connect(server);
 
@@ -36,7 +40,9 @@ describe('generateMcpTools blog flow', () => {
     expect(tools.map((tool) => tool.name)).toContain('listThings');
 
     const result = await client.callTool({ name: 'listThings', arguments: {} });
-    expect(result.content).toEqual([{ type: 'text', text: '{"items":[{"id":"p1"}]}' }]);
+    expect(result.content).toEqual([
+      { type: 'text', text: '[{"id":"p1","url":"https://app.example.com/projects/p1"}]' },
+    ]);
     expect(calls.map((call) => call.url)).toEqual(['https://api.example.com/things']);
     expect(calls[0].init.headers?.Authorization).toBe('Bearer test');
     await client.close();

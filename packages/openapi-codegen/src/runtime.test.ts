@@ -142,6 +142,50 @@ describe('OpenAPIToolRuntimeConfig option names', () => {
   });
 });
 
+describe('OpenAPIToolRuntimeConfig responseNormalizers', () => {
+  it('returns the null result of a normalizer that returns nothing', async () => {
+    const config = new OpenAPIToolRuntimeConfig({
+      url: 'https://example.com',
+      fetch: fakeFetch(200, { hello: 'world' }),
+      responseNormalizers: { thing: () => undefined },
+    });
+
+    const result = await config.executeToolCall(op);
+
+    expect(result.content).toEqual([{ type: 'text', text: 'null' }]);
+  });
+
+  it('refuses an operation in both normalizeResponse and responseNormalizers', () => {
+    expect(
+      () =>
+        new OpenAPIToolRuntimeConfig({
+          url: 'https://example.com',
+          normalizeResponse: { thing: () => ({ content: [] }) },
+          responseNormalizers: { thing: (data) => data },
+        }),
+    ).toThrow(
+      'OpenAPIToolRuntimeConfig: operation "thing" is in both "normalizeResponse" and "responseNormalizers". Set one of them.',
+    );
+  });
+
+  it('reports a normalizer that throws as a failed tool call', async () => {
+    const config = new OpenAPIToolRuntimeConfig({
+      url: 'https://example.com',
+      fetch: fakeFetch(200, { hello: 'world' }),
+      responseNormalizers: {
+        thing: () => {
+          throw new Error('cannot normalize');
+        },
+      },
+    });
+
+    const result = await config.executeToolCall(op);
+
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain('cannot normalize');
+  });
+});
+
 // These tests use the Response class of Node, so that `json()` behaves as with a real fetch:
 // it throws on an empty body.
 describe('OpenAPIToolRuntimeConfig.executeToolCall with the Response class of Node', () => {
