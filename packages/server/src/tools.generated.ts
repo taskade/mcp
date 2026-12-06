@@ -794,7 +794,7 @@ export const setupTools = (server: McpServer, opts: OpenAPIToolRuntimeConfigOpts
                 .object({
                   contentType: z.enum(['text/markdown', 'text/plain']),
                   content: z.string().max(2000),
-                  taskId: z.literal('null').optional(),
+                  taskId: z.union([z.literal('null'), z.literal(null)]).optional(),
                   placement: z.enum(['afterbegin', 'beforeend']),
                 })
                 .strict(),

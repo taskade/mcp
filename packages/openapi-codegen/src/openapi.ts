@@ -158,18 +158,41 @@ export const convertOpenApiSchemaToJsonSchema = (
 
   // Handle nullable
   if (schema.nullable) {
+    const hasBranches = Boolean(jsonSchema.anyOf || jsonSchema.oneOf);
+
+    if (jsonSchema.anyOf && !hasNullBranch(jsonSchema.anyOf)) {
+      jsonSchema.anyOf = [...jsonSchema.anyOf, { type: 'null' }];
+    }
+    if (jsonSchema.oneOf && !hasNullBranch(jsonSchema.oneOf)) {
+      jsonSchema.oneOf = [...jsonSchema.oneOf, { type: 'null' }];
+    }
+    if (jsonSchema.enum && !jsonSchema.enum.includes(null)) {
+      jsonSchema.enum = [...jsonSchema.enum, null];
+    }
+
     if (jsonSchema.type) {
-      if (Array.isArray(jsonSchema.type)) {
-        jsonSchema.type = [...jsonSchema.type, 'null'];
-      } else {
-        jsonSchema.type = [jsonSchema.type, 'null'];
-      }
-    } else {
+      jsonSchema.type = appendNullType(jsonSchema.type);
+    } else if (!hasBranches && !jsonSchema.enum) {
       jsonSchema.type = 'null';
     }
   }
 
   return jsonSchema;
+};
+
+const hasNullBranch = (branches: IJsonSchema['anyOf']) =>
+  (branches ?? []).some(
+    (branch) =>
+      typeof branch === 'object' &&
+      branch != null &&
+      (branch.type === 'null' || (Array.isArray(branch.type) && branch.type.includes('null'))),
+  );
+
+const appendNullType = (type: NonNullable<IJsonSchema['type']>): IJsonSchema['type'] => {
+  if (Array.isArray(type)) {
+    return type.includes('null') ? type : [...type, 'null'];
+  }
+  return type === 'null' ? type : [type, 'null'];
 };
 
 /**
