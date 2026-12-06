@@ -119,6 +119,15 @@ describe('OpenAPIToolRuntimeConfig option names', () => {
     );
   });
 
+  it.each([
+    ['an empty url', { url: '', baseUrl: 'https://example.invalid' }],
+    ['an empty baseUrl', { url: 'https://example.invalid', baseUrl: '' }],
+  ])('refuses %s next to a different value', (_label, urls) => {
+    expect(() => new OpenAPIToolRuntimeConfig(urls)).toThrow(
+      'OpenAPIToolRuntimeConfig: "url" and "baseUrl" are set to different values. Set one of them.',
+    );
+  });
+
   it('refuses fetch and fetchFn set to different functions', () => {
     expect(
       () =>
@@ -166,6 +175,60 @@ describe('OpenAPIToolRuntimeConfig responseNormalizers', () => {
     ).toThrow(
       'OpenAPIToolRuntimeConfig: operation "thing" is in both "normalizeResponse" and "responseNormalizers". Set one of them.',
     );
+  });
+
+  it.each([
+    ['responseNormalizers', { responseNormalizers: { listThings: () => 'normalized' } }],
+    ['normalizeResponse', { normalizeResponse: { listThings: () => ({ content: [] }) } }],
+  ])(
+    'falls back to the default for an operation named like an Object method (%s)',
+    async (_label, normalizers) => {
+      const config = new OpenAPIToolRuntimeConfig({
+        url: 'https://example.com',
+        fetch: fakeFetch(200, { hello: 'world' }),
+        ...normalizers,
+      });
+
+      const result = await config.executeToolCall({ ...op, name: 'toString' });
+
+      expect(result.content).toEqual([{ type: 'text', text: '{"hello":"world"}' }]);
+    },
+  );
+
+  it('accepts normalizer maps that share no operation', () => {
+    expect(
+      () =>
+        new OpenAPIToolRuntimeConfig({
+          url: 'https://example.com',
+          normalizeResponse: { listThings: () => ({ content: [] }) },
+          responseNormalizers: { toString: (data: unknown) => data },
+        }),
+    ).not.toThrow();
+  });
+
+  it('awaits a normalizer that returns a promise', async () => {
+    const config = new OpenAPIToolRuntimeConfig({
+      url: 'https://example.com',
+      fetch: fakeFetch(200, { hello: 'world' }),
+      responseNormalizers: { thing: async () => [1] },
+    });
+
+    const result = await config.executeToolCall(op);
+
+    expect(result.content).toEqual([{ type: 'text', text: '[1]' }]);
+  });
+
+  it('reports a normalizer promise that rejects as a failed tool call', async () => {
+    const config = new OpenAPIToolRuntimeConfig({
+      url: 'https://example.com',
+      fetch: fakeFetch(200, { hello: 'world' }),
+      responseNormalizers: { thing: async () => Promise.reject(new Error('async failure')) },
+    });
+
+    const result = await config.executeToolCall(op);
+
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain('async failure');
   });
 
   it('reports a normalizer that throws as a failed tool call', async () => {
