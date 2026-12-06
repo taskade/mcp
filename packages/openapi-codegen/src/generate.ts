@@ -2,6 +2,9 @@ import { dereference } from '@readme/openapi-parser';
 import path from 'path';
 
 import { codegen, IsActionsEnabledOpt } from './codegen.js';
+import { parseOpenApi } from './parser.js';
+
+type OpenApiDocument = Parameters<typeof codegen>[0]['document'];
 
 export type AllowOperations = IsActionsEnabledOpt;
 
@@ -22,10 +25,20 @@ export type GenerateMcpToolsOpts = {
  */
 export const generateMcpTools = async (opts: GenerateMcpToolsOpts): Promise<string> => {
   const specFile = path.resolve(process.cwd(), opts.specPath);
-  const document = await dereference(specFile);
+  const document = (await dereference(specFile)) as OpenApiDocument;
+
+  if (Array.isArray(opts.allowOperations)) {
+    const names = new Set(parseOpenApi(document.paths ?? {}).map((tool) => tool.name));
+    const unknown = opts.allowOperations.filter((name) => !names.has(name));
+    if (unknown.length > 0) {
+      throw new Error(
+        `generateMcpTools: allowOperations names operations that are not in the spec: ${unknown.join(', ')}.`,
+      );
+    }
+  }
 
   return codegen({
-    document: document as Parameters<typeof codegen>[0]['document'],
+    document,
     path: opts.outputPath,
     isActionsEnabled: opts.allowOperations,
     exportName: opts.exportName ?? 'registerTools',

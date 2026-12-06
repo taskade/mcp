@@ -126,6 +126,17 @@ describe('codegen derived annotations', () => {
   });
 });
 
+const toolNames = (output: string) =>
+  [...output.matchAll(/server\.tool\(\s*"(\w+)"/g)].map((match) => match[1]);
+
+describe('codegen operation filter', () => {
+  it('generates only the operations named in a list', async () => {
+    const output = await codegen({ document, isActionsEnabled: ['thingList', 'thingDelete'] });
+
+    expect(toolNames(output)).toEqual(['thingList', 'thingDelete']);
+  });
+});
+
 describe('codegen tool titles', () => {
   it('sets the action title at the top level and keeps it in the annotations', async () => {
     const TITLE = 'List "All" Things';

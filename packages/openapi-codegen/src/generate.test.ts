@@ -103,6 +103,35 @@ describe('generateMcpTools blog flow', () => {
   });
 });
 
+const toolNames = (output: string) =>
+  [...output.matchAll(/server\.tool\(\s*"(\w+)"/g)].map((match) => match[1]);
+
+describe('generateMcpTools allowOperations', () => {
+  it('generates only the operations in the list', async () => {
+    const output = await generateMcpTools({
+      specPath: writeSpec('allow-list.json', BASE_SPEC),
+      allowOperations: ['listThings', 'createThing'],
+    });
+
+    expect(toolNames(output)).toEqual(['listThings', 'createThing']);
+  });
+
+  it('rejects a list that names an operation the spec does not have, and writes nothing', async () => {
+    const file = outputFile('unknown-name.ts');
+
+    await expect(
+      generateMcpTools({
+        specPath: writeSpec('unknown-name.json', BASE_SPEC),
+        outputPath: file,
+        allowOperations: ['listThings', 'nope'],
+      }),
+    ).rejects.toThrow(
+      'generateMcpTools: allowOperations names operations that are not in the spec: nope.',
+    );
+    expect(fs.existsSync(file)).toBe(false);
+  });
+});
+
 describe('generateMcpTools from a file', () => {
   it('reads a YAML spec and resolves a $ref to a sibling file', async () => {
     writeSpec('shared.yaml', 'type: string\ndescription: FROM-SIBLING\n');
