@@ -107,7 +107,7 @@ export const rejection = (specPath: string) =>
 export const createWorkspace = () => {
   const specDir = fs.mkdtempSync(path.join(os.tmpdir(), 'generate-mcp-tools-'));
   fs.mkdirSync(path.join(PACKAGE_DIR, '.cache'), { recursive: true });
-  const outDir = fs.mkdtempSync(path.join(PACKAGE_DIR, '.cache', 'blog-flow-'));
+  const outDir = fs.mkdtempSync(path.join(PACKAGE_DIR, '.cache', 'generate-flow-'));
   const servers: http.Server[] = [];
 
   afterAll(async () => {

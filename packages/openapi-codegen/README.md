@@ -126,7 +126,17 @@ Run it with `npx tsx generate-mcp-tools.ts`. `specPath` is a file path or an htt
 
 ### Choose the operations
 
-`allowOperations` takes a list of operation names, or a function that receives the operation name, the HTTP method (in lower case) and the path:
+`allowOperations` takes a list of operation names:
+
+```ts
+await generateMcpTools({
+  specPath: './openapi.yaml',
+  outputPath: 'tools.generated.ts',
+  allowOperations: ['listProjects', 'createProject', 'listTasks'],
+});
+```
+
+or a function that receives the operation name, the HTTP method (in lower case) and the path:
 
 ```ts
 await generateMcpTools({

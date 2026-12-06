@@ -16,13 +16,13 @@ import { generateMcpTools } from './index';
 
 const { writeSpec, outputFile } = createWorkspace();
 
-describe('generateMcpTools blog flow', () => {
+describe('generateMcpTools end-to-end flow', () => {
   it('generates tools from a spec file, registers them and calls one', async () => {
     const file = outputFile('tools.generated.ts');
     await generateMcpTools({ specPath: writeSpec('flow.json', BASE_SPEC), outputPath: file });
 
     const { registerTools } = await import(pathToFileURL(file).href);
-    const server = new McpServer({ name: 'blog', version: '1.0.0' });
+    const server = new McpServer({ name: 'things', version: '1.0.0' });
     const calls: FetchCall[] = [];
     const record = recordingFetch(calls, { items: [{ id: 'p1' }] });
     registerTools(server, {

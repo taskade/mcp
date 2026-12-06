@@ -36,8 +36,12 @@ describe('generateMcpTools from a URL', () => {
       outputPath: file,
     }).catch((e: unknown) => e as Error);
 
-    expect(error.message).toMatch(
-      `generateMcpTools: the spec at ${origin}/openapi.json has a $ref to another document.`,
+    expect(error.message).toBe(
+      `generateMcpTools: the spec at ${origin}/openapi.json has a $ref to another document. ` +
+        'A spec loaded from a URL may only use $refs inside the same document. ' +
+        'Ask the API provider for a single-file spec. ' +
+        'A local specPath resolves $refs from disk and the network, so use one only for a spec ' +
+        'and references you trust.',
     );
     expect(error.message).not.toContain('LOCAL-SECRET');
     expect(fs.existsSync(file)).toBe(false);
