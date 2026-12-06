@@ -31,10 +31,7 @@ describe('generateMcpTools from a URL', () => {
     const { origin } = await serve(specWithFilterRef(pathToFileURL(secret).href));
     const file = outputFile('file-ref.ts');
 
-    const error = await generateMcpTools({
-      specPath: `${origin}/openapi.json`,
-      outputPath: file,
-    }).catch((e: unknown) => e as Error);
+    const error = await rejection(`${origin}/openapi.json`, file);
 
     expect(error.message).toBe(
       `generateMcpTools: the spec at ${origin}/openapi.json has a $ref to another document. ` +
@@ -52,10 +49,7 @@ describe('generateMcpTools from a URL', () => {
     const { origin } = await serve(specWithFilterRef(`${other.origin}/meta.json`));
     const file = outputFile('http-ref.ts');
 
-    const error = await generateMcpTools({
-      specPath: `${origin}/openapi.json`,
-      outputPath: file,
-    }).catch((e: unknown) => e as Error);
+    const error = await rejection(`${origin}/openapi.json`, file);
 
     expect(error.message).toMatch(
       `generateMcpTools: the spec at ${origin}/openapi.json has a $ref to another document.`,

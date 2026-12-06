@@ -90,13 +90,18 @@ export const loadFailure = (shownUrl: string) =>
   `generateMcpTools: could not load the OpenAPI spec from ${shownUrl}. ` +
   'Check that the URL answers with an OpenAPI document in JSON or YAML.';
 
-/** The error that `generateMcpTools` rejects with; fails if it resolves. */
-export const rejection = (specPath: string) =>
-  generateMcpTools({ specPath }).then(
-    () => {
+/** The error that `generateMcpTools` rejects with; fails if it resolves or rejects with a non-Error. */
+export const rejection = (specPath: string, outputPath?: string) =>
+  generateMcpTools({ specPath, outputPath }).then(
+    (): Error => {
       throw new Error('expected generateMcpTools to reject');
     },
-    (e: unknown) => e as Error,
+    (e: unknown): Error => {
+      if (!(e instanceof Error)) {
+        throw new Error(`expected an Error, got ${String(e)}`);
+      }
+      return e;
+    },
   );
 
 /**
