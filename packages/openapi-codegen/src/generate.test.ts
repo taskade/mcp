@@ -221,6 +221,91 @@ describe('generateMcpTools from a URL', () => {
   });
 });
 
+const rejection = (specPath: string) =>
+  generateMcpTools({ specPath }).then(
+    () => {
+      throw new Error('expected generateMcpTools to reject');
+    },
+    (e: unknown) => e as Error,
+  );
+
+const closedPort = async () => {
+  const server = http.createServer();
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  return port;
+};
+
+const loadFailure = (shownUrl: string) =>
+  `generateMcpTools: could not load the OpenAPI spec from ${shownUrl}. ` +
+  'Check that the URL answers with an OpenAPI document in JSON or YAML.';
+
+describe('generateMcpTools errors', () => {
+  it('names the missing file and keeps the cause', async () => {
+    const missing = path.join(SPEC_DIR, 'missing.yaml');
+
+    const error = await rejection(missing);
+
+    expect(error.message).toMatch(
+      `generateMcpTools: could not load the OpenAPI spec from ${missing}: `,
+    );
+    expect(error.cause).toBeDefined();
+  });
+
+  it('gives a fixed message for a URL that answers 404, without the query', async () => {
+    const { origin } = await serve('Not found', 404);
+
+    const error = await rejection(`${origin}/spec.json?token=abc`);
+
+    expect(error.message).toBe(loadFailure(`${origin}/spec.json`));
+    expect(error.cause).toBeUndefined();
+  });
+
+  it('never shows the user name, password or query of a URL', async () => {
+    const { origin } = await serve('Not found', 404);
+    const withCredentials = origin.replace('http://', 'http://user:secret@');
+
+    const error = await rejection(`${withCredentials}/spec.json?token=abc`);
+
+    expect(error.message).toBe(loadFailure(`${origin}/spec.json`));
+    expect(error.cause).toBeUndefined();
+  });
+
+  it('gives the same fixed message when the connection fails before any response', async () => {
+    const port = await closedPort();
+
+    const error = await rejection(`http://127.0.0.1:${port}/spec.json?token=abc`);
+
+    expect(error.message).toBe(loadFailure(`http://127.0.0.1:${port}/spec.json`));
+    expect(error.cause).toBeUndefined();
+  });
+
+  it('refuses a URL scheme other than http(s) and shows only the scheme', async () => {
+    const error = await rejection('ftp://user:pw@example.com/spec.yaml');
+
+    expect(error.message).toBe(
+      'generateMcpTools: specPath must be a file path or an http(s) URL; got a "ftp:" URL.',
+    );
+  });
+
+  it.each([
+    ['an absolute $ref', (origin: string) => `${origin}/meta.json?key=zzz`],
+    ['a relative $ref', () => './other.json?key=zzz'],
+  ])('does not repeat %s with a query in its message', async (_label, ref) => {
+    const { origin } = await serve('{}');
+    const spec = await serve(specWithFilterRef(ref(origin)));
+
+    const error = await rejection(`${spec.origin}/openapi.json`);
+
+    expect(error.message).toContain('Ask the API provider for a single-file spec.');
+    expect(error.message).not.toContain('zzz');
+    expect(error.message).not.toContain('meta.json');
+    expect(error.message).not.toContain('other.json');
+    expect(error.cause).toBeUndefined();
+  });
+});
+
 describe('generateMcpTools from a file', () => {
   it('reads a YAML spec and resolves a $ref to a sibling file', async () => {
     writeSpec('shared.yaml', 'type: string\ndescription: FROM-SIBLING\n');

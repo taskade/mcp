@@ -40,19 +40,48 @@ const hasRef = (value: unknown, seen = new Set<object>()): boolean => {
   return Object.values(value).some((child) => hasRef(child, seen));
 };
 
+const loadSpec = async (specPath: string, isUrl: boolean): Promise<OpenApiDocument> => {
+  if (isUrl) {
+    // A spec from a URL may only use references inside the same document, so that it cannot
+    // pull a local file or another address into the generated code. The parser's message
+    // holds the full URL, so the error has a fixed text and no cause.
+    try {
+      return (await dereference(specPath, {
+        resolve: { file: false, external: false },
+      })) as OpenApiDocument;
+    } catch {
+      throw new Error(
+        `generateMcpTools: could not load the OpenAPI spec from ${safeUrl(specPath)}. ` +
+          'Check that the URL answers with an OpenAPI document in JSON or YAML.',
+      );
+    }
+  }
+  const file = path.resolve(process.cwd(), specPath);
+  try {
+    return (await dereference(file)) as OpenApiDocument;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`generateMcpTools: could not load the OpenAPI spec from ${file}: ${reason}`, {
+      cause: error,
+    });
+  }
+};
+
 /**
  * Reads an OpenAPI spec from a file or a URL, dereferences it, and generates the MCP tools.
  * Returns the generated source, and writes it to `outputPath` when one is given.
  */
 export const generateMcpTools = async (opts: GenerateMcpToolsOpts): Promise<string> => {
   const isUrl = /^https?:\/\//i.test(opts.specPath);
-  // A spec from a URL may only use references inside the same document, so that it cannot
-  // pull a local file or another address into the generated code.
-  const document = (
-    isUrl
-      ? await dereference(opts.specPath, { resolve: { file: false, external: false } })
-      : await dereference(path.resolve(process.cwd(), opts.specPath))
-  ) as OpenApiDocument;
+  const otherScheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(opts.specPath);
+  if (!isUrl && otherScheme) {
+    throw new Error(
+      'generateMcpTools: specPath must be a file path or an http(s) URL; ' +
+        `got a "${otherScheme[1].toLowerCase()}:" URL.`,
+    );
+  }
+
+  const document = await loadSpec(opts.specPath, isUrl);
 
   if (isUrl && hasRef(document)) {
     throw new Error(
