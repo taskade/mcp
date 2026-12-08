@@ -179,7 +179,9 @@ describe('nullEnumToNull', () => {
       paths: { '/createTask': { post: operation } },
     };
 
-    expect(await codegen({ document: doc as never })).toContain('taskId: z.literal("null")');
+    expect(await codegen({ document: doc as never })).toContain(
+      'taskId: z.union([z.literal("null"), z.literal(null)])',
+    );
     const output = await codegen({ document: nullEnumToNull(doc) });
     expect(output).toContain('taskId: z.null()');
     expect(output).not.toContain('z.literal("null")');
