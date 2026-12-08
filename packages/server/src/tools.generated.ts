@@ -115,15 +115,46 @@ export type OpenAPIToolRuntimeConfigOpts = {
   fetch?: (...args: any[]) => Promise<any>;
   headers?: Record<string, string>;
 
+  // other names for `url` and `fetch`; `fetchFn` is called as fetchFn(url, init)
+  baseUrl?: string;
+  fetchFn?: (...args: any[]) => Promise<any>;
+
   // custom implementation of the tool call
   executeToolCall?: ExecuteToolCallOpenApiOperationCb;
   normalizeResponse?: Record<string, (response: any) => CallToolResult>;
+  // per operation: change the response data, which is then returned as JSON text
+  responseNormalizers?: Record<string, (data: any) => unknown>;
 };
+
+// A handler configured for this operation; inherited Object members such as `toString` are not handlers.
+const ownHandler = <T>(handlers: Record<string, T> | undefined, name: string): T | undefined =>
+  handlers && Object.prototype.hasOwnProperty.call(handlers, name) ? handlers[name] : undefined;
 
 export class OpenAPIToolRuntimeConfig {
   config: OpenAPIToolRuntimeConfigOpts;
 
   constructor(config: OpenAPIToolRuntimeConfigOpts) {
+    if (config.url !== undefined && config.baseUrl !== undefined && config.url !== config.baseUrl) {
+      throw new Error(
+        'OpenAPIToolRuntimeConfig: "url" and "baseUrl" are set to different values. Set one of them.',
+      );
+    }
+    if (
+      config.fetch !== undefined &&
+      config.fetchFn !== undefined &&
+      config.fetch !== config.fetchFn
+    ) {
+      throw new Error(
+        'OpenAPIToolRuntimeConfig: "fetch" and "fetchFn" are set to different functions. Set one of them.',
+      );
+    }
+    for (const name of Object.keys(config.responseNormalizers ?? {})) {
+      if (ownHandler(config.normalizeResponse, name)) {
+        throw new Error(
+          `OpenAPIToolRuntimeConfig: operation "${name}" is in both "normalizeResponse" and "responseNormalizers". Set one of them.`,
+        );
+      }
+    }
     this.config = config;
   }
 
@@ -161,7 +192,7 @@ export class OpenAPIToolRuntimeConfig {
     try {
       const response = await (this.config.executeToolCall?.(payload) ??
         this.defaultExecuteToolCall(payload));
-      return this.normaliseResponse(operation, response);
+      return await this.normaliseResponse(operation, response);
     } catch (error) {
       // Return a proper error result (instead of rethrowing) so the model gets a
       // clear, actionable failure message. Covers HTTP errors (thrown above) and
@@ -181,11 +212,28 @@ export class OpenAPIToolRuntimeConfig {
     }
   }
 
-  private normaliseResponse(operation: ToolCallOpenApiOperation, response: any): CallToolResult {
-    const normaliser = this.config.normalizeResponse?.[operation.name];
+  private async normaliseResponse(
+    operation: ToolCallOpenApiOperation,
+    response: any,
+  ): Promise<CallToolResult> {
+    const normaliser = ownHandler(this.config.normalizeResponse, operation.name);
 
     if (normaliser) {
       return normaliser(response);
+    }
+
+    const dataNormaliser = ownHandler(this.config.responseNormalizers, operation.name);
+
+    if (dataNormaliser) {
+      const data = await dataNormaliser(response);
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(data === undefined ? null : data),
+          },
+        ],
+      };
     }
 
     return {
@@ -199,15 +247,16 @@ export class OpenAPIToolRuntimeConfig {
   }
 
   get baseUrl() {
-    if (this.config.url) {
-      return this.config.url;
+    const url = this.config.url ?? this.config.baseUrl;
+    if (url) {
+      return url;
     }
 
-    throw new Error('"url" is not defined');
+    throw new Error('"url" (or "baseUrl") is not defined');
   }
 
   get fetch() {
-    const fetch = this.config.fetch ?? globalThis.fetch;
+    const fetch = this.config.fetch ?? this.config.fetchFn ?? globalThis.fetch;
 
     if (!fetch) {
       throw new Error('fetch is not defined');
