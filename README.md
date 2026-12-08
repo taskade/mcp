@@ -443,7 +443,7 @@ Each tool below changes data or acts outside the workspace, so your AI app can a
 | `run_flow` | Starts one real run of an automation that is On and starts "When asked". It counts toward the monthly automation runs of your plan, and AI steps use credits. A step can send email or act in a connected app. |
 | `switch_automation` | Turning On starts the automation on its own start, for example a schedule, a webhook or a form. Its AI steps use credits, and a step can send email or act in a connected app. Turning Off stops its start, and deletes the shared form link of the automation. |
 | `edit_automation` | Replaces the field values of the steps. The next run uses the new values. |
-| `write_file` | Changes or deletes a file of the app. On a live app, it starts a new build, and the app publishes it by default. |
+| `write_file` | Changes or deletes a file of the app, and starts a new build. On an app with **Auto Publishing**, the build goes live by itself. On an app with **Manual Publishing**, the change goes live when you click **Update** in Taskade. A new app that Taskade EVE builds starts on **Manual Publishing**. |
 | `publish_kit_version` | Adds a kit version. People who add the kit from now on get it. People who added it before keep their copy. From the second version on, buyers get an email, at most once a day. Only the newest 20 versions keep their saved copy. |
 | `build_app` | Sends your request to Taskade EVE in the open Taskade tab. Nothing runs until you click Run. Then Taskade EVE can change the app, its projects, agents and automations, and each run uses AI credits. |
 | `clone_kit` | Adds a copy of an App Kit as a new app. The copy turns on each finished automation of the kit that starts on a schedule or on a Taskade event, so its AI steps can use credits. |
@@ -458,7 +458,7 @@ Each tool below changes data or acts outside the workspace, so your AI app can a
 - **Publishing and access.** You publish an app that is not live yet, and you set who can use the data of each list, in Taskade. The server reads those settings with `app_access`.
 - **Media uploads.** Upload a file with the REST API or the Action API.
 
-The hosted server can edit the source of an existing app. On a live app, each `write_file` starts a new build, and the app publishes it by default.
+The hosted server can edit the source of an existing app. Each `write_file` starts a new build. On an app with **Auto Publishing**, the build goes live by itself. On an app with **Manual Publishing**, click **Update** in Taskade to put the change live. A new app that Taskade EVE builds starts on **Manual Publishing**.
 
 ---
 
@@ -507,7 +507,7 @@ The hosted server runs at Taskade, and you install nothing. The npm package `@ta
 
 ### How do I build a Taskade Genesis app from my AI client?
 
-Connect Taskade, then describe the app in plain words. Your client sends the request to Taskade EVE with `build_app`. Nothing runs until you click Run in the open Taskade tab. With no open tab, you get a link to open Taskade. The client follows the build with `get_build`, and the build uses AI credits. You publish the app in Taskade. To start from a finished app, ask your client to find an App Kit with `search_kits`.
+Connect Taskade, then describe the app in plain words. Your client sends the request to Taskade EVE with `build_app`. Nothing runs until you click Run in the open Taskade tab. With no open tab, you get a link to open Taskade. The client follows the build with `get_build`, and the build uses AI credits. When Taskade EVE finishes the first build of a new app, the app can go live once at its link, unlisted. After that, each change waits until you click **Update** in Taskade. To start from a finished app, ask your client to find an App Kit with `search_kits`.
 
 ### What can the connection change, and is it safe?
 
