@@ -1,6 +1,6 @@
 {
   "name": "@taskade/mcp-server",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Local stdio MCP server for Taskade. Work with projects, tasks, AI agents, automations and Taskade Genesis apps through the hosted Taskade MCP server (API key, paid plan). The --legacy flag serves the version 0.2 tools on any plan.",
   "mcpName": "io.github.taskade/mcp-server",
   "author": "Prev Wong",
