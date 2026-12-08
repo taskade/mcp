@@ -237,6 +237,17 @@ describe('Nullable branching and enum schemas (#165)', () => {
     expect(validator.safeParse(5).success).toBe(false);
   });
 
+  it('adds no null branch to a nullable oneOf when a branch accepts null already', () => {
+    for (const nullBranch of [{ enum: [null] }, {}] as OpenAPIV3.SchemaObject[]) {
+      const converted = convertOpenApiSchemaToJsonSchema({
+        nullable: true,
+        oneOf: [{ type: 'string' }, nullBranch],
+      });
+
+      expect(converted.oneOf).toHaveLength(2);
+    }
+  });
+
   it('does not duplicate a null branch when anyOf or oneOf already contains one', () => {
     const schema = {
       nullable: true,

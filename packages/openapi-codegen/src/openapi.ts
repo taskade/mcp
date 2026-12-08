@@ -180,13 +180,29 @@ export const convertOpenApiSchemaToJsonSchema = (
   return jsonSchema;
 };
 
+/**
+ * True when one branch accepts `null` already: a null type, an enum or a const
+ * that holds `null`, or an empty schema. A second null branch on a `oneOf`
+ * makes two branches match, and the `oneOf` then refuses `null`.
+ */
 const hasNullBranch = (branches: IJsonSchema['anyOf']) =>
-  (branches ?? []).some(
-    (branch) =>
-      typeof branch === 'object' &&
-      branch != null &&
-      (branch.type === 'null' || (Array.isArray(branch.type) && branch.type.includes('null'))),
-  );
+  (branches ?? []).some((branch) => {
+    if (typeof branch !== 'object' || branch == null) {
+      return false;
+    }
+    if (Object.keys(branch).length === 0) {
+      return true;
+    }
+    if (branch.type === 'null' || (Array.isArray(branch.type) && branch.type.includes('null'))) {
+      return true;
+    }
+    if (branch.type !== undefined) {
+      return false;
+    }
+    return (
+      (Array.isArray(branch.enum) && branch.enum.includes(null)) || Object.is(branch.const, null)
+    );
+  });
 
 const appendNullType = (type: NonNullable<IJsonSchema['type']>): IJsonSchema['type'] => {
   if (Array.isArray(type)) {
