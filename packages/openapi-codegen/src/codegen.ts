@@ -151,7 +151,7 @@ export const codegen = async (opts: CodegenOpts) => {
     const description = actionConfig?.description ?? tool.description;
 
     const toolArgs = [
-      `"${tool.name}"`,
+      JSON.stringify(tool.name),
       JSON.stringify(description),
       generateToolInputFromParsedTool(tool, actionConfig?.parameterDescriptions),
     ];
@@ -161,21 +161,21 @@ export const codegen = async (opts: CodegenOpts) => {
 
     toolArgs.push(`async (args) => {
             return await config.executeToolCall({
-                name: "${tool.name}",
-                path: "${tool.path}",
+                name: ${JSON.stringify(tool.name)},
+                path: ${JSON.stringify(tool.path)},
                 method: "${tool.method.toUpperCase()}",
                 input: args,
                 pathParamKeys: ${
                   tool.pathParamsSchema
                     ? `[${Object.keys(tool.pathParamsSchema.properties ?? {})
-                        .map((r) => `"${r}"`)
+                        .map((r) => JSON.stringify(r))
                         .join(',')}]`
                     : '[]'
                 },
                 queryParamKeys: ${
                   tool.queryParamsSchema
                     ? `[${Object.keys(tool.queryParamsSchema.properties ?? {})
-                        .map((r) => `"${r}"`)
+                        .map((r) => JSON.stringify(r))
                         .join(',')}]`
                     : '[]'
                 },

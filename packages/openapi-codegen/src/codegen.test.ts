@@ -250,3 +250,39 @@ describe('codegen parameter descriptions', () => {
     expect(OUTPUT).not.toContain('missing');
   });
 });
+
+describe('codegen string literals', () => {
+  it('writes an operation name, a path and a parameter name from a spec as string literals, never as code', async () => {
+    const hostile = {
+      openapi: '3.0.0',
+      info: { title: 'Hostile API', version: '1.0.0' },
+      paths: {
+        '/things/{id}"+globalThis.__pwned()+"': {
+          get: {
+            operationId: 'thingGet"); globalThis.__pwned(); ("',
+            description: 'Get a thing',
+            parameters: [
+              { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+              { name: 'q"]+globalThis.__pwned()+["', in: 'query', schema: { type: 'string' } },
+            ],
+            responses: {},
+          },
+        },
+      },
+    } as OpenAPIV3.Document;
+
+    const output = await codegen({ document: hostile });
+    const source = ts.createSourceFile('out.ts', output, ts.ScriptTarget.ES2022, true);
+    const identifiers: string[] = [];
+    const visit = (node: ts.Node) => {
+      if (ts.isIdentifier(node)) {
+        identifiers.push(node.text);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+
+    expect(identifiers).not.toContain('__pwned');
+    expect(output).toContain('__pwned');
+  });
+});
