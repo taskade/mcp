@@ -6,7 +6,7 @@
 
 This is the official Taskade MCP server and agent plugin. [Taskade Genesis](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) builds apps with AI agents, automations and a workspace as the data layer. Taskade EVE is the builder inside Taskade. Connect your AI client here, and it can send a build to Taskade EVE, copy an App Kit, and work on the projects, agents and automations behind your apps.
 
-The hosted server works on every paid Taskade plan. It does not work on the Free plan. [Compare plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Create a Taskade account](https://www.taskade.com/signup?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp)
+The hosted server works on every Taskade plan, Free included. Each plan sets a daily number of MCP calls for each person. [Compare plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Create a Taskade account](https://www.taskade.com/signup?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp)
 
 **One step.** Paste this to your agent:
 
@@ -499,7 +499,7 @@ Any client that connects to a remote MCP server over Streamable HTTP works, if i
 
 ### Do I need a paid plan?
 
-Yes, to reach a workspace. The hosted server works on every paid Taskade plan. A Free account can sign in, but the tools cannot reach a Free workspace: `list_spaces` hides it, and a workspace tool answers that the workspace needs a paid plan. In legacy mode, the local package works on any plan. See [Compare plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp).
+No. The hosted server works on every Taskade plan, Free included. Each plan sets a daily number of MCP calls for each person: Free 100, Starter 1,000, Pro 2,000, Business 5,000, Max and Enterprise 10,000. On Free, the account needs a verified email address. Free has no monthly AI credits, so `prompt_agent` and `build_app` need credits that the user earns or buys. See [Compare plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp).
 
 ### What is the difference between the hosted server and the npm package?
 
