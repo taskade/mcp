@@ -4,7 +4,7 @@ Ready-to-use templates for connecting Taskade MCP Server to popular AI and autom
 
 ## n8n
 
-Import [`n8n-taskade-mcp-workflow.json`](./n8n-taskade-mcp-workflow.json) into n8n to create an AI agent with access to the Taskade tools. By default, `npx -y @taskade/mcp-server` serves the tools of the hosted Taskade MCP server, which need a paid Taskade plan. To get the tools of version 0.2 on any plan, add `--legacy` to the arguments of the Taskade MCP node: `-y @taskade/mcp-server --legacy`.
+Import [`n8n-taskade-mcp-workflow.json`](./n8n-taskade-mcp-workflow.json) into n8n to create an AI agent with access to the Taskade tools. By default, `npx -y @taskade/mcp-server` serves the tools of the hosted Taskade MCP server, which work on every Taskade plan, Free included. To get the tools of version 0.2, add `--legacy` to the arguments of the Taskade MCP node: `-y @taskade/mcp-server --legacy`.
 
 ### Prerequisites
 
