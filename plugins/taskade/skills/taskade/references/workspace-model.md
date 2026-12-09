@@ -58,7 +58,7 @@ If a folder or a tool is refused, say which role the user has and that a workspa
 
 ## The plan
 
-MCP access is part of every paid Taskade plan. A workspace on the Free plan does not appear in `list_spaces`. If the response has `hiddenForPlan` and a `hint`, show the hint to the user. The hint holds the link to the plans.
+MCP access is part of every Taskade plan, Free included. Each person has a daily number of MCP calls, set by the plan of the workspace. If the response has `hiddenForPlan` and a `hint`, show the hint to the user. The hint holds the link to the plans.
 
 ## What you do through MCP, and what the owner does in Taskade
 
