@@ -347,6 +347,11 @@ describe('the stdio proxy to the hosted server', () => {
     expect(message).toContain('The token is wrong or revoked.');
     // A Free account gets no 401, so the message does not send the user to legacy mode.
     expect(message).toContain('The plan does not cause a 401.');
+    // The hosted server works on every plan, Free included.
+    expect(message.replace(/\s+/g, ' ')).toContain(
+      'The hosted server works on every plan, Free included, with a daily call limit set by the plan.',
+    );
+    expect(message).not.toContain('paid plan');
     expect(message).not.toContain('--legacy');
     expect(message).not.toContain('TASKADE_MCP_LEGACY');
     expect(message).not.toContain(TOKEN);
@@ -536,6 +541,7 @@ describe('the command line entry point', () => {
     expect(code).toBe(1);
     expect(stderr).toContain('https://www.taskade.com/settings/api');
     expect(stderr).toContain('The plan does not cause a 401.');
+    expect(stderr).not.toContain('paid plan');
     // The client also gets the message as the error of its initialize request. A Free
     // account gets no 401, so the message does not send the user to legacy mode.
     const answer = JSON.parse(stdout.trim().split('\n')[0]);
