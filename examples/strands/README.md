@@ -2,7 +2,7 @@
 
 Connect a Python [Strands Agents](https://strandsagents.com) agent to the hosted Taskade MCP server at `https://www.taskade.com/mcp`. The example lists your Taskade workspaces and the projects in the first one.
 
-The hosted server needs a paid Taskade plan. The tools do not show a workspace on the Free plan.
+The hosted server works on every Taskade plan, Free included. The plan of the workspace sets how many MCP calls each person can make in a day.
 
 ## Quick start
 
