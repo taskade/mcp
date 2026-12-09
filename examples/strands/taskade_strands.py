@@ -27,18 +27,40 @@ def call(client: MCPClient, name: str, arguments: dict) -> dict:
     return payload if payload is not None else json.loads(text)
 
 
+def pages(client: MCPClient, name: str, arguments: dict):
+    """Yield each page of a tool that returns pageInfo. A page can be empty while more pages remain."""
+    cursor = None
+    while True:
+        page = call(client, name, {**arguments, "after": cursor} if cursor else arguments)
+        yield page
+        page_info = page.get("pageInfo") or {}
+        if not page_info.get("hasNextPage"):
+            return
+        cursor = page_info["endCursor"]
+
+
 def main() -> None:
     with taskade_client() as client:
         tools = sorted(tool.tool_name for tool in client.list_tools_sync())
         print(f"Connected tools: {', '.join(tools)}")
 
-        result = call(client, "list_spaces", {})
-        if not result["spaces"]:
-            raise SystemExit(result.get("hint") or "No workspace found. The hosted server needs a paid Taskade plan.")
-        space = result["spaces"][0]
+        spaces, hint = [], None
+        for page in pages(client, "list_spaces", {}):
+            spaces += page["spaces"]
+            hint = page.get("hint")
+            if spaces:
+                break
+        if not spaces:
+            # The server adds a hint when it hides a workspace because its plan has no MCP access.
+            raise SystemExit(hint or "No workspace found.")
+        space = spaces[0]
         print(f"\nWorkspace: {space['name']}")
 
-        projects = call(client, "list_projects", {"spaceId": space["id"]})["projects"]
+        projects = []
+        for page in pages(client, "list_projects", {"spaceId": space["id"]}):
+            projects += page["projects"]
+            if len(projects) >= 10:
+                break
         for project in projects[:10]:
             print(f"- {project['name']}")
 
