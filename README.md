@@ -138,6 +138,7 @@ Describe the job in plain words. Your AI client picks the tools. Each row names 
 | **AI agents** | Create an agent, attach a project or a media file as its knowledge, and ask it a question. `enable_public_agent_access` puts an agent on a public link, so anyone with the link can chat with it. | `create_agent`, `add_knowledge_project`, `add_knowledge_media`, `prompt_agent`, `enable_public_agent_access` |
 | **Automations** | `create_automation` makes an automation that starts Off, and `add_automation_step` adds a step at its end. `switch_automation` turns it On or Off after a preview that you confirm. `run_flow` runs an automation that starts "When asked", and `get_flow_runs` reads its runs. | `list_automation_pieces`, `create_automation`, `add_automation_step`, `switch_automation`, `run_flow`, `get_flow_runs` |
 | **App files and access** | `write_file` changes the source of a Taskade Genesis app. `app_access` reads who can use each list of an app, `app_users` sets its sign-up mode, and `set_app_list_private` makes one list more private. | `inspect_space`, `write_file`, `app_access`, `app_users`, `set_app_list_private` |
+| **Check, back up and restore apps** | `list_my_apps` lists your apps with a short health line, or sums up one app. `app_versions` puts an app back to an earlier version after a preview that you confirm. `export_app` gives a link to the .tsk file of an app, a full backup. | `list_my_apps`, `app_versions`, `export_app` |
 | **Learn how Taskade fits together** | `learn_taskade` returns fixed guides with step-by-step recipes. It reads no workspace data. | `learn_taskade` |
 
 A tool that costs AI credits or acts outside the workspace is listed in [What costs or changes something](#what-costs-or-changes-something). You publish an app in Taskade, and you connect accounts there.
@@ -411,7 +412,7 @@ Every hosted tool declares MCP tool annotations. Claude can run a read-only tool
 |---|---|---|
 | Workspaces | `list_spaces`, `list_folders`, `list_media`, `list_templates`, `inspect_space`, `learn_taskade` | `write_file` (Taskade Genesis app source in `app/`) |
 | Automations | `list_automations`, `get_flow_runs`, `list_automation_pieces` | `run_flow`, `switch_automation`, `edit_automation`, `create_automation`, `add_automation_step` |
-| Apps | `app_access`, `get_build` | `app_users`, `build_app`, `set_app_list_private` |
+| Apps | `list_my_apps`, `app_access`, `get_build`, `export_app` | `app_users`, `build_app`, `set_app_list_private`, `app_versions` |
 | Projects | `list_projects`, `list_my_projects`, `get_project`, `read_project`, `list_fields`, `list_blocks`, `list_project_members`, `get_share_link`, `search`, `fetch` | `create_project`, `create_project_from_template`, `copy_project`, `rename_project`, `set_field`, `complete_project`, `restore_project`, `enable_share_link` |
 | Tasks | `list_tasks` | `create_task`, `update_task`, `complete_task`, `uncomplete_task`, `delete_task`, `move_task`, `set_task_note`, `delete_task_note`, `set_task_date`, `delete_task_date`, `assign_task`, `unassign_task`, `set_task_field_value`, `delete_task_field_value` |
 | AI agents | `list_agents`, `get_agent`, `list_conversations`, `get_conversation` | `create_agent`, `update_agent`, `delete_agent`, `prompt_agent`, `add_knowledge_project`, `remove_knowledge_project`, `add_knowledge_media`, `remove_knowledge_media`, `enable_public_agent_access` |
@@ -430,6 +431,9 @@ Every hosted tool declares MCP tool annotations. Claude can run a read-only tool
 - `set_app_list_private`: makes one list of an app readable only by signed-in users, after a preview that you confirm. Only the workspace owner can use it, and it can only make a list more private.
 - `clone_kit`, `publish_kit_version` and `delete_agent`: the first call changes nothing and shows a preview. A second call with `confirm: true` makes the change.
 - `learn_taskade`: returns fixed guides on how the parts of a workspace fit together, with step-by-step recipes. It reads no workspace data.
+- `list_my_apps`: lists your Taskade Genesis apps with the workspace, the live link, the publish state and a short health line. With `app`, it sums up one app: its pages, lists, agents, automations, newest version and each health finding with a fix. It returns names and counts, never file contents or rows.
+- `app_versions`: lists the versions of an app, newest first, or puts the app back to an earlier version. A restore shows what will change first, and applies it only with `confirm: true`. It adds a new version, so every version stays. It needs edit rights on the app.
+- `export_app`: exports one app as a .tsk file, the same file as Publish > Download .tsk in Taskade, and returns a download link. The file holds the app code, projects with their rows, agents, automations and media. Only the workspace owner or an admin can use it, on a plan that includes app export.
 
 The server also serves the resource `taskade://getting-started`, a short guide for the model. Taskade adds tools over time, and your client shows the current list after it connects. Each tool is described in [the MCP toolset](https://www.taskade.com/docs/mcp/hosted-mcp#the-mcp-toolset).
 
@@ -443,11 +447,13 @@ Each tool below changes data or acts outside the workspace, so your AI app can a
 | `run_flow` | Starts one real run of an automation that is On and starts "When asked". It counts toward the monthly automation runs of your plan, and AI steps use credits. A step can send email or act in a connected app. |
 | `switch_automation` | Turning On starts the automation on its own start, for example a schedule, a webhook or a form. Its AI steps use credits, and a step can send email or act in a connected app. Turning Off stops its start, and deletes the shared form link of the automation. |
 | `edit_automation` | Replaces the field values of the steps. The next run uses the new values. |
-| `write_file` | Changes or deletes a file of the app. On a live app, it starts a new build, and the app publishes it by default. |
+| `write_file` | Changes or deletes a file of the app, and starts a new build. On a live app with **Auto Publishing**, the build goes live by itself. On an app with **Manual Publishing**, the change goes live when you click **Publish** or **Update** in Taskade. A new app that Taskade EVE builds starts on **Manual Publishing**. |
 | `publish_kit_version` | Adds a kit version. People who add the kit from now on get it. People who added it before keep their copy. From the second version on, buyers get an email, at most once a day. Only the newest 20 versions keep their saved copy. |
 | `build_app` | Sends your request to Taskade EVE in the open Taskade tab. Nothing runs until you click Run. Then Taskade EVE can change the app, its projects, agents and automations, and each run uses AI credits. |
 | `clone_kit` | Adds a copy of an App Kit as a new app. The copy turns on each finished automation of the kit that starts on a schedule or on a Taskade event, so its AI steps can use credits. |
 | `enable_public_agent_access` | Puts the agent on a public link. Anyone with the link can chat with the agent, and each chat uses AI credits of the workspace. You turn it off in the Share menu of the agent in Taskade. |
+| `app_versions` | A restore adds a new version with the files of the version that you name. On an app that publishes on its own, the new version goes live when its build passes. |
+| `export_app` | Returns a download link that works for 10 minutes. Anyone who has the link can download the whole app, with its projects and rows. |
 | `delete_task` | Removes the task and every task under it. The hosted server cannot bring it back. |
 | `delete_agent`, `delete_task_note`, `delete_task_date`, `delete_task_field_value` | Removes the item. |
 
@@ -458,7 +464,7 @@ Each tool below changes data or acts outside the workspace, so your AI app can a
 - **Publishing and access.** You publish an app that is not live yet, and you set who can use the data of each list, in Taskade. The server reads those settings with `app_access`.
 - **Media uploads.** Upload a file with the REST API or the Action API.
 
-The hosted server can edit the source of an existing app. On a live app, each `write_file` starts a new build, and the app publishes it by default.
+The hosted server can edit the source of an existing app. Each `write_file` starts a new build. On a live app with **Auto Publishing**, the build goes live by itself. On an app with **Manual Publishing**, click **Publish** or **Update** in Taskade to put the change live. A new app that Taskade EVE builds starts on **Manual Publishing**.
 
 ---
 
@@ -507,7 +513,7 @@ The hosted server runs at Taskade, and you install nothing. The npm package `@ta
 
 ### How do I build a Taskade Genesis app from my AI client?
 
-Connect Taskade, then describe the app in plain words. Your client sends the request to Taskade EVE with `build_app`. Nothing runs until you click Run in the open Taskade tab. With no open tab, you get a link to open Taskade. The client follows the build with `get_build`, and the build uses AI credits. You publish the app in Taskade. To start from a finished app, ask your client to find an App Kit with `search_kits`.
+Connect Taskade, then describe the app in plain words. Your client sends the request to Taskade EVE with `build_app`. Nothing runs until you click Run in the open Taskade tab. With no open tab, you get a link to open Taskade. The client follows the build with `get_build`, and the build uses AI credits. When Taskade EVE finishes the first build of a new app, the app can go live once at its link, unlisted. After that, while the app is on **Manual Publishing**, each change waits until you click **Publish** or **Update** in Taskade. To start from a finished app, ask your client to find an App Kit with `search_kits`.
 
 ### What can the connection change, and is it safe?
 
@@ -521,6 +527,7 @@ The connection acts with your Taskade account, so it can do only what your role 
 
 - [Taskade MCP docs](https://www.taskade.com/docs/mcp?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp): the guides for the hosted server and the local package.
 - [Taskade App Factory](https://www.taskade.com/apps?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp): browse App Kits that you can copy.
+- [taskade/app-kit-template](https://github.com/taskade/app-kit-template): an App Kit as files. Fork it to edit a kit in a repository, then import it into a workspace.
 - [Create with Taskade EVE](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp): build a Taskade Genesis app from a prompt.
 - [taskade/skills](https://github.com/taskade/skills): the home of the agent skills.
 - [Pricing](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp): compare the Taskade plans.
