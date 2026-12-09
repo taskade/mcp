@@ -507,7 +507,7 @@ The hosted server runs at Taskade, and you install nothing. The npm package `@ta
 
 ### How do I build a Taskade Genesis app from my AI client?
 
-Connect Taskade, then describe the app in plain words. Your client sends the request to Taskade EVE with `build_app`. Nothing runs until you click Run in the open Taskade tab. With no open tab, you get a link to open Taskade. The client follows the build with `get_build`, and the build uses AI credits. When Taskade EVE finishes the first build of a new app, the app can go live once at its link, unlisted. After that, each change waits until you click **Publish** or **Update** in Taskade. To start from a finished app, ask your client to find an App Kit with `search_kits`.
+Connect Taskade, then describe the app in plain words. Your client sends the request to Taskade EVE with `build_app`. Nothing runs until you click Run in the open Taskade tab. With no open tab, you get a link to open Taskade. The client follows the build with `get_build`, and the build uses AI credits. When Taskade EVE finishes the first build of a new app, the app can go live once at its link, unlisted. After that, while the app is on **Manual Publishing**, each change waits until you click **Publish** or **Update** in Taskade. To start from a finished app, ask your client to find an App Kit with `search_kits`.
 
 ### What can the connection change, and is it safe?
 
