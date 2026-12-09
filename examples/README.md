@@ -33,6 +33,10 @@ Ask the AI agent natural language questions like:
 >
 > To connect over HTTP, use the hosted server at `https://www.taskade.com/mcp` (Streamable HTTP, OAuth 2.0). It needs a paid plan on the workspace. A client that cannot do OAuth can send a Taskade API token as a Bearer token. See [Taskade MCP server: quick start](../README.md#taskade-mcp-server-quick-start).
 
+## Strands Agents
+
+[`strands/`](./strands/) connects a Python [Strands Agents](https://strandsagents.com) agent to the hosted server at `https://www.taskade.com/mcp` with a personal access token. It needs a paid Taskade plan.
+
 ## More examples coming soon
 
 - CrewAI integration
