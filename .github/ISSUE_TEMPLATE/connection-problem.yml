@@ -29,7 +29,7 @@ body:
     id: plan
     attributes:
       label: Plan of the workspace
-      description: The hosted server and the default mode of the local package need a paid plan.
+      description: The hosted server and the default mode of the local package work on every plan. Free has fewer MCP calls a day and needs a verified email address.
       options:
         - A paid plan
         - Free

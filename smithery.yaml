@@ -14,6 +14,6 @@ startCommand:
         type: boolean
         default: false
         title: "Legacy mode"
-        description: "Serve the tools of version 0.2, which work with an API key on any Taskade plan. The default mode serves the tools of the hosted Taskade MCP server, which needs a paid plan."
+        description: "Serve the tools of version 0.2, which work with an API key on any Taskade plan. The default mode serves the tools of the hosted Taskade MCP server, which works on every Taskade plan, Free included."
   commandFunction: |-
     (config) => ({ command: 'npx', args: ['-y', '@taskade/mcp-server', ...(config.legacy ? ['--legacy'] : [])], env: { TASKADE_API_KEY: config.apiKey } })
