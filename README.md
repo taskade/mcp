@@ -36,7 +36,7 @@ Or add the local package to a client that runs only local servers. It needs a [p
 }
 ```
 
-The package forwards to the hosted server, so it needs a paid plan too. Add `"--legacy"` to `args` to serve the tools of version 0.2 on any plan. The file and the steps for each client are in [Local package (stdio)](#local-package-stdio).
+The package forwards to the hosted server, so the plan rules of the hosted server apply too. Add `"--legacy"` to `args` to serve the tools of version 0.2. The file and the steps for each client are in [Local package (stdio)](#local-package-stdio).
 
 [Connect your client](#connect-in-one-step) · [What you can do](#what-you-can-do) · [Example prompts](#example-prompts) · [FAQ](#faq) · [Hosted tools](#hosted-tools)
 
@@ -154,7 +154,7 @@ Taskade runs the hosted server. This repository does not build it. Most people n
 | **Sign-in** | OAuth in your browser. A client with no OAuth sends a personal access token in the `Authorization: Bearer` header. | A personal access token in the `TASKADE_API_KEY` environment variable |
 | **Install** | None | Node.js 18 or later. Your client starts the server on your computer over stdio. |
 | **What it can do** | Read and change projects, tasks, custom fields and AI agents. Prompt an agent, attach knowledge to it, and turn on public access for it. Edit the source of a Taskade Genesis app, and read who can use it. Ask Taskade EVE to build or change an app: you click Run in the open Taskade tab, and the build uses AI credits. Create an automation, which starts Off, and add a step at its end. Run an automation that starts "When asked", and read its runs. Turn an automation on or off, and change the fields of its steps. Find and copy an App Kit, and publish a new version of your own App Kit. | By default, the same as the hosted server: the package forwards each request to `https://www.taskade.com/mcp`. With `--legacy`, the tools of version 0.2: read and change projects, tasks, custom fields, AI agents and media through REST API v1, generate an agent from a prompt, turn on public agent access, delete media, prompt an agent, and manage the legacy webhook subscriptions. |
-| **Plan** | Every paid Taskade plan. A Free account can sign in, but the tools cannot reach a Free workspace. | By default, every paid Taskade plan, as the hosted server. With `--legacy`, any plan. Each legacy tool keeps the access rules of the API call that it makes. |
+| **Plan** | Every Taskade plan, Free included, with a daily number of MCP calls for each person. | By default, every Taskade plan, as the hosted server. With `--legacy`, any plan. Each legacy tool keeps the access rules of the API call that it makes. |
 | **Use it when** | Your client connects to remote servers. This is the case for most clients. | Your client runs only local stdio servers, or you need a REST API v1 operation of legacy mode. |
 | **Tool reference** | [Hosted tools](#hosted-tools) | [Hosted tools](#hosted-tools). With `--legacy`: [Local package tools](#local-package-tools) |
 
@@ -201,7 +201,7 @@ To start, paste this to your agent:
 Set up Taskade for me. Read and follow https://www.taskade.com/SKILL.md
 ```
 
-- **Plan:** MCP access is part of every paid Taskade plan (Starter and up). Sign in once with your Taskade account.
+- **Plan:** MCP access is part of every Taskade plan, Free included, with a daily number of MCP calls for each person. Sign in once with your Taskade account.
 - **What it does:** the front door connects Taskade, shows what is in your workspace, changes projects, tasks, fields, AI agents and Taskade Genesis app files, and picks the project view that answers a question. The job skills plan a new Taskade Genesis app for Taskade EVE, check and fix an app, fix its first screen, make it safe to share, make your automations work, clone an app kit, turn a spreadsheet into a project or app, back up and publish an app, build and test an AI agent, turn the plan of a code repository into a project, write a status report, and write a Markdown or CSV file for import.
 - **What stays in Taskade:** for a new app, the plugin sends the request to Taskade EVE with `build_app`, and you click Run in an open Taskade tab to start the build. With no open tab, you get a link that fills in the request and starts nothing. The plugin can create an automation, which starts Off, and add steps at its end. The hosted server can turn an automation On or Off and change the fields of its steps. Each change shows a preview first, and it runs after you confirm. You connect accounts, publish an app, set who can use its data, and connect a domain in Taskade.
 
@@ -234,7 +234,7 @@ MCP-powered Taskade agent running inside Claude Desktop by Anthropic:
 | Build Agents via MCP | Run Automations | Manage Projects |
 |:---:|:---:|:---:|
 | <img src="https://raw.githubusercontent.com/taskade/taskade/main/media/agents/agent-generator.gif" width="280" alt="Create AI agents from your IDE via Taskade MCP"> | <img src="https://raw.githubusercontent.com/taskade/taskade/main/media/automations/automation-flows.gif" width="280" alt="Run Taskade automations via Taskade MCP"> | <img src="https://raw.githubusercontent.com/taskade/taskade/main/media/genesis/create-app.gif" width="280" alt="Manage projects and apps via Taskade MCP"> |
-| Create, train, deploy AI agents from Claude/Cursor | List automations, run one, and read its runs | Full workspace management from your AI assistant *(paid plans)* |
+| Create, train, deploy AI agents from Claude/Cursor | List automations, run one, and read its runs | Full workspace management from your AI assistant *(every plan, Free included)* |
 
 ---
 
@@ -247,7 +247,7 @@ Every client uses the same server and the same two sign-in options. The referenc
 | **URL** | `https://www.taskade.com/mcp` |
 | **Transport** | Streamable HTTP |
 | **Auth** | OAuth 2.0 with PKCE and dynamic client registration. Your client opens a Taskade sign-in page once. A client that sends only headers uses `Authorization: Bearer <personal access token>`. |
-| **Plan** | MCP access is part of every paid Taskade plan (Starter and up). A Free workspace does not show in `list_spaces`. |
+| **Plan** | MCP access is part of every Taskade plan, Free included. Each plan sets a daily number of MCP calls for each person. |
 | **Discovery** | `https://www.taskade.com/.well-known/oauth-protected-resource/mcp` |
 | **Registry name** | `io.github.taskade/mcp-server` in the [official MCP Registry](https://registry.modelcontextprotocol.io/?q=io.github.taskade%2Fmcp-server). It lists the hosted server and the npm package. |
 
@@ -559,7 +559,7 @@ Clients (read only):
 | `401` with `{"error":"Unauthorized"}` before you sign in | This is normal. Without a token, the server answers `401` with a `WWW-Authenticate` header that names its sign-in metadata. Your client reads it and opens the Taskade sign-in. | Finish the sign-in. If no sign-in page opens, update the client, or send a personal access token (see [other clients](#other-clients-and-servers-api-token)). |
 | `401` with `{"error":"Unauthorized"}` from a client that sends a token | The server found no token. It reads a token only from the `Authorization` header, in the form `Bearer <token>`. It ignores a token in another header, a token without `Bearer`, and a token in the URL. | Send `Authorization: Bearer <token>`. |
 | `401` with `{"error":"Invalid or expired token"}` | The server read the token and refused it. The token is wrong or revoked. | Create a new token in [Settings > API](https://www.taskade.com/settings/api), and update the header. |
-| `list_spaces` returns no workspaces, or `MCP access is not available on this workspace's current plan.` | The workspace is on the Free plan. The hosted tools need a paid plan, and `list_spaces` hides a Free workspace. The list also comes in pages, and one page can be empty while more pages remain. | Page until `hasNextPage` is `false`. Upgrade the workspace at [taskade.com/pricing](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp), or pick a paid workspace. With the local package, you can also start it with `--legacy`. The tools of version 0.2 work with an API key on any plan. |
+| `list_spaces` returns no workspaces, or `MCP access is not available on this workspace's current plan.` | The list comes in pages, and one page can be empty while more pages remain. A workspace whose plan does not include MCP access does not show in `list_spaces`. | Page until `hasNextPage` is `false`. If the last page has `hiddenForPlan`, follow its `hint`, which links [the plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp). With the local package, you can also start it with `--legacy`. The tools of version 0.2 work with an API key on any plan. |
 | The client runs only local stdio servers | The hosted server uses Streamable HTTP. | Connect through the [`mcp-remote` bridge](#other-clients-and-servers-api-token), or use the [local package](#local-package-stdio). |
 | The agent does not see the Taskade tools after an install | The client has not loaded the new server, or the sign-in is not done. | Restart the client, or open its MCP list: `/mcp` in Claude Code, the MCP settings in Cursor, or start the server from `mcp.json` in VS Code. Then sign in. `npx @taskade/cli doctor` shows which clients have a `taskade` entry. |
 | `Access denied: you are not a member of this space.` | Your account is not a member of the workspace. | Make sure that the workspace ID is correct, or ask for an invitation. |
@@ -567,7 +567,7 @@ Clients (read only):
 | The OAuth sign-in starts again and again | The browser is signed in to another Taskade account, or the stored credential is old. | Sign in to the right Taskade account in your browser. Remove the Taskade server from the client, then add it again. |
 | Claude shows "Authorization with the MCP server failed" | The connector sign-in failed. | Remove the connector, add it again, and sign in to the correct Taskade account. |
 | The local package stops with `TASKADE_API_KEY environment variable is not set.` or `TASKADE_API_KEY appears to be invalid (too short).` | The client did not pass a token to the local package. | Create a token in [Settings > API](https://www.taskade.com/settings/api), and set `TASKADE_API_KEY` in the `env` block of the client config. |
-| The local package stops with `The Taskade MCP server refused TASKADE_API_KEY (HTTP 401).` | By default, the local package forwards to the hosted server, and the hosted server refused the token. The token is wrong or revoked. The plan does not cause a 401. A token of a Free account signs in, and each workspace tool then answers that the workspace needs a paid plan. | Create a new token in [Settings > API](https://www.taskade.com/settings/api), and update `TASKADE_API_KEY`. |
+| The local package stops with `The Taskade MCP server refused TASKADE_API_KEY (HTTP 401).` | By default, the local package forwards to the hosted server, and the hosted server refused the token. The token is wrong or revoked. The plan does not cause a 401. A token of a Free account signs in too. | Create a new token in [Settings > API](https://www.taskade.com/settings/api), and update `TASKADE_API_KEY`. |
 | The local package stops with `The local package cannot reach the Taskade MCP server` | In the default mode, the package connects to the hosted server when it starts. The network is down, or the server answered with an HTTP error. | Check the network, then restart the server from your client. Legacy mode (`--legacy`) starts without the hosted server. |
 | The local package stops with `TASKADE_API_KEY holds a control character` | The package removes the spaces, tabs and line breaks around the token. A control character is still in the token, for example a line break inside it, often from a copy and paste. | Copy the token again, and paste it on one line. |
 
@@ -603,10 +603,10 @@ The package has two modes:
 
 | Mode | Start | What it serves | Plan |
 |---|---|---|---|
-| Default | `npx -y @taskade/mcp-server` | The [hosted tools](#hosted-tools). The package connects to `https://www.taskade.com/mcp` with your token as a Bearer token, and forwards each request. Tool names, schemas, results and errors are the ones of the hosted server. | Every paid Taskade plan. A Free account can sign in, but the tools cannot reach a Free workspace. |
+| Default | `npx -y @taskade/mcp-server` | The [hosted tools](#hosted-tools). The package connects to `https://www.taskade.com/mcp` with your token as a Bearer token, and forwards each request. Tool names, schemas, results and errors are the ones of the hosted server. | Every Taskade plan, Free included, as the hosted server. |
 | Legacy | `npx -y @taskade/mcp-server --legacy`, or `TASKADE_MCP_LEGACY=1` | The [local package tools](#local-package-tools) of version 0.2, which call REST API v1 and v2. | Any plan |
 
-Use legacy mode when you need a REST API v1 operation that the hosted server does not expose. Examples are generate an agent from a prompt, delete media, and the legacy webhook subscription tools (`subscribeWebhook`, `unsubscribeWebhook`). Use it also on the Free plan. Legacy mode stays for one major version. Then it goes away.
+Use legacy mode when you need a REST API v1 operation that the hosted server does not expose. Examples are generate an agent from a prompt, delete media, and the legacy webhook subscription tools (`subscribeWebhook`, `unsubscribeWebhook`). Legacy mode stays for one major version. Then it goes away.
 
 At each start in the default mode, the package writes one line about `--legacy` to stderr. It also adds one sentence about `--legacy` after the instructions of the hosted server, so the model can tell you about legacy mode.
 
@@ -886,7 +886,7 @@ These tools add what the v1 API does not have: a conversation with an AI agent, 
 
 ## Why Taskade MCP?
 
-Taskade MCP gives your AI assistant **access to your workspace**: projects, tasks, AI agents, knowledge, templates and automations. The hosted server works on every paid plan. Describe what you need in plain words, and the assistant calls the tools.
+Taskade MCP gives your AI assistant **access to your workspace**: projects, tasks, AI agents, knowledge, templates and automations. The hosted server works on every plan, Free included. Describe what you need in plain words, and the assistant calls the tools.
 
 ```
 ┌──────────────────────────────────────────────────────────┐
@@ -1126,7 +1126,7 @@ See [open issues](https://github.com/taskade/mcp/issues) for planned features an
 
 ## Privacy & Security
 
-- **Hosted server.** Taskade runs it on `www.taskade.com`. It reads and writes only the workspaces that your Taskade account can access and that are on a paid plan. The server does not read your chat history with the AI client. `prompt_agent` runs a Taskade agent, which can use its own tools, for example web search.
+- **Hosted server.** Taskade runs it on `www.taskade.com`. It reads and writes only the workspaces that your Taskade account can access. The server does not read your chat history with the AI client. `prompt_agent` runs a Taskade agent, which can use its own tools, for example web search.
 - **Agent plugin.** The plugin holds skills (text files) and the address of the hosted server. It runs no code of its own. The `taskade-publish-app` skill writes its backup of an app to a local folder (`./taskade-backup/` unless you name another one). The `taskade-repo-to-project` skill reads a local code repository and sends no source code to Taskade.
 - **Local package.** By default, the package sends your API token and each request to the hosted server (`https://www.taskade.com/mcp`). In legacy mode, your API token authorizes the server to call the Taskade public API (`https://www.taskade.com/api/v1` and `https://www.taskade.com/api/v2`) on your behalf. The package sends your data to no other service. Keep the token in an environment variable, and never commit it.
 - **Privacy policy:** [taskade.com/privacy](https://www.taskade.com/privacy). **Terms:** [taskade.com/terms](https://www.taskade.com/terms).

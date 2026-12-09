@@ -1,7 +1,7 @@
 {
   "name": "taskade",
   "version": "0.7.12",
-  "description": "Connect Gemini CLI to your Taskade workspace through the hosted Taskade MCP server: projects, tasks, AI agents, automations and Taskade Genesis apps, on any paid Taskade plan.",
+  "description": "Connect Gemini CLI to your Taskade workspace through the hosted Taskade MCP server: projects, tasks, AI agents, automations and Taskade Genesis apps, on every Taskade plan.",
   "mcpServers": {
     "taskade": { "httpUrl": "https://www.taskade.com/mcp" }
   }
