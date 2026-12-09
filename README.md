@@ -527,6 +527,7 @@ The connection acts with your Taskade account, so it can do only what your role 
 
 - [Taskade MCP docs](https://www.taskade.com/docs/mcp?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp): the guides for the hosted server and the local package.
 - [Taskade App Factory](https://www.taskade.com/apps?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp): browse App Kits that you can copy.
+- [taskade/app-kit-template](https://github.com/taskade/app-kit-template): an App Kit as files. Fork it to edit a kit in a repository, then import it into a workspace.
 - [Create with Taskade EVE](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp): build a Taskade Genesis app from a prompt.
 - [taskade/skills](https://github.com/taskade/skills): the home of the agent skills.
 - [Pricing](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp): compare the Taskade plans.
