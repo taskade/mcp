@@ -1,6 +1,6 @@
 {
   "server": "https://www.taskade.com/mcp",
-  "count": 70,
+  "count": 73,
   "tools": [
     {
       "name": "add_automation_step",
@@ -36,6 +36,13 @@
       "readOnly": false,
       "destructive": true,
       "openWorld": false
+    },
+    {
+      "name": "app_versions",
+      "title": "List or restore app versions",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": true
     },
     {
       "name": "assign_task",
@@ -171,6 +178,13 @@
       "openWorld": false
     },
     {
+      "name": "export_app",
+      "title": "Export app as .tsk",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
+    },
+    {
       "name": "fetch",
       "title": "Fetch project",
       "readOnly": true,
@@ -285,6 +299,13 @@
     {
       "name": "list_media",
       "title": "List media",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false
+    },
+    {
+      "name": "list_my_apps",
+      "title": "List my apps and their health",
       "readOnly": true,
       "destructive": false,
       "openWorld": false
