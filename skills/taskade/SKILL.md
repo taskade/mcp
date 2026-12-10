@@ -1,6 +1,6 @@
 ---
 name: taskade
-description: Connect your AI agent to Taskade and run your workspace from the chat (projects, tasks, fields, AI agents, automations and Taskade Genesis app files) through the hosted Taskade MCP server. Use when the user mentions Taskade or a Taskade Genesis app, says "set up Taskade", "connect Taskade", "what can you do in Taskade", "what is in my workspace", "add a task", "add a column", "show this as a board", "why is my calendar empty", or when a Taskade tool fails with a sign-in or plan error. For one job, use the skill of that job instead. The job skills are taskade-build-app (a new app), taskade-check-app (a health check), taskade-fix-app (a fix), taskade-fix-first-screen (the first screen), taskade-secure-app (who can sign in), taskade-fix-flows (automations), taskade-clone-kit (copy a kit), taskade-spreadsheet-to-app (rows), taskade-publish-app (a release), taskade-report (a report), taskade-build-agent (an AI agent), taskade-repo-to-project (the plan of a code repository) and taskade-markdown (a file).
+description: Connect your AI agent to Taskade and run your workspace from the chat (projects, tasks, fields, agents, automations and Taskade Genesis app files) through the hosted Taskade MCP server. Use when the user mentions Taskade or a Taskade Genesis app, says "set up Taskade", "connect Taskade", "what can you do in Taskade", "what is in my workspace", "add a task", "show this as a board", "why is my calendar empty", or when a Taskade tool fails with a sign-in or plan error. For one job, use its skill. The job skills are taskade-build-app (a new app), taskade-check-app (a health check), taskade-fix-app (a fix), taskade-fix-first-screen (the first screen), taskade-secure-app (who can sign in), taskade-fix-flows (automations), taskade-clone-kit (copy a kit), taskade-spreadsheet-to-app (rows), taskade-publish-app (a release), taskade-report (a report), taskade-build-agent (an AI agent), taskade-know-my-business (a business profile), taskade-repo-to-project (the plan of a code repository) and taskade-markdown (a file).
 ---
 
 # Taskade
@@ -101,6 +101,7 @@ Then offer two or three jobs that fit the workspace, in plain words, and let the
 - "Publish a change with a backup and a way back" (taskade-publish-app)
 - "Get a status report of your work and your automations" (taskade-report)
 - "Make an AI agent that knows your material, and test it" (taskade-build-agent)
+- "Write your business profile once, so that each job starts from it" (taskade-know-my-business)
 - "Turn the plan of a code repository into a project" (taskade-repo-to-project)
 
 Do one job at a time. Start a job only after the user picks it.
