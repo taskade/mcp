@@ -37,6 +37,8 @@ Agent limit for each workspace: Free has 1 agent, Starter has 3 agents, and Pro 
 
 Ask one question at a time, and wait for the answer before you ask the next question. Skip a question only when the user answered it already, in the request or in an earlier answer. Say the answer that you took. Do not choose an answer for the user, and do not write the instructions from a guess. The knowledge does not answer a question for the user. Write the instructions only after the user answered all 7 questions.
 
+If the workspace has a project named "Business Profile" (the skill taskade-know-my-business writes it), read it with `read_project` before question 1. Offer its facts as the proposed answer to questions 1, 3 and 5, and get the user's "yes" to each one. Then ask the other questions.
+
 1. The role: what the agent is, for example "the front desk of a dental clinic".
 2. The audience: who talks to it (the team, clients, website visitors).
 3. What it must do, and which facts it must use.
