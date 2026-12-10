@@ -285,4 +285,29 @@ describe('codegen string literals', () => {
     expect(identifiers).not.toContain('__pwned');
     expect(output).toContain('__pwned');
   });
+
+  it('derives read-only, idempotent hints for HEAD operations and rejects invalid exportName (#186)', async () => {
+    const headOutput = await codegen({
+      document: {
+        ...document,
+        paths: {
+          '/things/{thingId}': {
+            head: { operationId: 'thingCheck', description: 'Check thing', responses: {} },
+          },
+        },
+      },
+    });
+
+    expect(hintsFor(headOutput, 'thingCheck')).toEqual({
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
+    expect(headOutput).toContain('method: "HEAD"');
+
+    await expect(codegen({ document, exportName: 'bad-name' })).rejects.toThrow(
+      'codegen: exportName must be a valid JavaScript identifier; got "bad-name".',
+    );
+  });
 });

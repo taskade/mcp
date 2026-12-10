@@ -128,20 +128,38 @@ export const parseOpenApi = (
             );
 
             // A request body marked `nullable: true` is rewritten by
-            // convertOpenApiSchemaToJsonSchema to `type: ['object', 'null']`, so a strict
-            // `=== 'object'` check would skip it and emit a parameterless tool (e.g. v2's
-            // promptAgent). Accept an object type whether scalar or in a nullable union.
-            const isObjectBody = Array.isArray(bodySchema.type)
-              ? bodySchema.type.includes('object')
-              : bodySchema.type === 'object';
+            // convertOpenApiSchemaToJsonSchema to `type: ['object', 'null']` (or
+            // `anyOf: [objectSchema, { type: 'null' }]` when combined with `allOf`), so a
+            // strict `=== 'object'` check would skip it and emit a parameterless tool (e.g.
+            // v2's promptAgent). Accept an object type whether scalar or in a nullable union.
+            const isObjectSchema = (s: IJsonSchema) =>
+              Array.isArray(s.type) ? s.type.includes('object') : s.type === 'object';
+            const nullableAllOfObjectBranch =
+              Array.isArray(bodySchema.anyOf) && bodySchema.anyOf.length === 2
+                ? bodySchema.anyOf.find(
+                    (branch): branch is IJsonSchema =>
+                      typeof branch === 'object' && branch != null && branch.type !== 'null',
+                  )
+                : undefined;
+            const resolvedObjectBody = isObjectSchema(bodySchema)
+              ? bodySchema
+              : nullableAllOfObjectBranch && isObjectSchema(nullableAllOfObjectBranch)
+                ? nullableAllOfObjectBranch
+                : undefined;
 
-            if (isObjectBody && bodySchema.properties) {
-              for (const [name, propSchema] of Object.entries(bodySchema.properties)) {
+            if (resolvedObjectBody && resolvedObjectBody.properties) {
+              for (const [name, propSchema] of Object.entries(resolvedObjectBody.properties)) {
                 inputSchema.properties![name] = propSchema;
               }
 
-              if (Array.isArray(bodySchema.required) && bodySchema.required.length > 0) {
-                const merged = new Set([...(inputSchema.required ?? []), ...bodySchema.required]);
+              if (
+                Array.isArray(resolvedObjectBody.required) &&
+                resolvedObjectBody.required.length > 0
+              ) {
+                const merged = new Set([
+                  ...(inputSchema.required ?? []),
+                  ...resolvedObjectBody.required,
+                ]);
                 inputSchema.required = Array.from(merged);
               }
             }

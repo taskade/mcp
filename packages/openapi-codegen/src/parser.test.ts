@@ -238,4 +238,45 @@ describe('parseOpenApi parameter descriptions', () => {
       description: 'The schema text',
     });
   });
+
+  it('parses HEAD operations and unwraps nullable allOf object request bodies (#186)', () => {
+    const tools = parseOpenApi({
+      '/things/{id}': {
+        head: {
+          operationId: 'thingHead',
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { '200': { description: 'exists' } },
+        },
+      },
+      '/wrapped': {
+        post: {
+          operationId: 'wrappedCreate',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  nullable: true,
+                  allOf: [
+                    {
+                      type: 'object',
+                      properties: { title: { type: 'string' } },
+                      required: ['title'],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+    } as never);
+
+    expect(tools.map((t) => [t.name, t.method])).toEqual([
+      ['thingHead', 'head'],
+      ['wrappedCreate', 'post'],
+    ]);
+    expect(tools[1].inputSchema.properties).toHaveProperty('title');
+    expect(tools[1].inputSchema.required).toEqual(['title']);
+  });
 });
