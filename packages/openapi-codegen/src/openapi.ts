@@ -30,14 +30,39 @@ export const getResponseObject = (
   return response;
 };
 
+type SchemaAncestors = Set<OpenAPIV3.SchemaObject | OpenAPIV3.ReferenceObject>;
+
 export const convertOpenApiSchemaToJsonSchema = (
   schema: OpenAPIV3.SchemaObject | OpenAPIV3.ReferenceObject,
+  ancestors: SchemaAncestors = new Set(),
 ): IJsonSchema => {
   if ('$ref' in schema) {
     // Should already be dereferenced
     throw new Error('Reference not supported');
   }
 
+  // Dereferencing an internal $ref returns the very same schema object, so a
+  // self-referential or mutually recursive schema becomes a cyclic object graph.
+  // Reject only a schema that is already an ancestor on the current path: emit an
+  // unconstrained schema (generated as z.any()) for that back edge and keep walking
+  // everything else. A path set, rather than a global visited set, still expands a
+  // shared $ref used in sibling positions in full at each position.
+  if (ancestors.has(schema)) {
+    return {};
+  }
+
+  ancestors.add(schema);
+  try {
+    return convertSchemaObject(schema, ancestors);
+  } finally {
+    ancestors.delete(schema);
+  }
+};
+
+const convertSchemaObject = (
+  schema: OpenAPIV3.SchemaObject,
+  ancestors: SchemaAncestors,
+): IJsonSchema => {
   const jsonSchema: IJsonSchema = {};
 
   // Handle basic properties
@@ -98,8 +123,8 @@ export const convertOpenApiSchemaToJsonSchema = (
   // Handle array
   if (schema.type === 'array' && schema.items) {
     jsonSchema.items = Array.isArray(schema.items)
-      ? schema.items.map((item) => convertOpenApiSchemaToJsonSchema(item))
-      : convertOpenApiSchemaToJsonSchema(schema.items);
+      ? schema.items.map((item) => convertOpenApiSchemaToJsonSchema(item, ancestors))
+      : convertOpenApiSchemaToJsonSchema(schema.items, ancestors);
 
     if (schema.minItems !== undefined) {
       jsonSchema.minItems = schema.minItems;
@@ -119,7 +144,7 @@ export const convertOpenApiSchemaToJsonSchema = (
     if (schema.properties) {
       jsonSchema.properties = {};
       for (const [key, value] of Object.entries(schema.properties)) {
-        jsonSchema.properties[key] = convertOpenApiSchemaToJsonSchema(value);
+        jsonSchema.properties[key] = convertOpenApiSchemaToJsonSchema(value, ancestors);
       }
     }
 
@@ -127,7 +152,7 @@ export const convertOpenApiSchemaToJsonSchema = (
       jsonSchema.additionalProperties =
         typeof schema.additionalProperties === 'boolean'
           ? schema.additionalProperties
-          : convertOpenApiSchemaToJsonSchema(schema.additionalProperties);
+          : convertOpenApiSchemaToJsonSchema(schema.additionalProperties, ancestors);
     }
 
     if (schema.required) {
@@ -144,16 +169,16 @@ export const convertOpenApiSchemaToJsonSchema = (
 
   // Handle allOf, anyOf, oneOf
   if (schema.allOf) {
-    jsonSchema.allOf = schema.allOf.map((s) => convertOpenApiSchemaToJsonSchema(s));
+    jsonSchema.allOf = schema.allOf.map((s) => convertOpenApiSchemaToJsonSchema(s, ancestors));
   }
   if (schema.anyOf) {
-    jsonSchema.anyOf = schema.anyOf.map((s) => convertOpenApiSchemaToJsonSchema(s));
+    jsonSchema.anyOf = schema.anyOf.map((s) => convertOpenApiSchemaToJsonSchema(s, ancestors));
   }
   if (schema.oneOf) {
-    jsonSchema.oneOf = schema.oneOf.map((s) => convertOpenApiSchemaToJsonSchema(s));
+    jsonSchema.oneOf = schema.oneOf.map((s) => convertOpenApiSchemaToJsonSchema(s, ancestors));
   }
   if (schema.not) {
-    jsonSchema.not = convertOpenApiSchemaToJsonSchema(schema.not);
+    jsonSchema.not = convertOpenApiSchemaToJsonSchema(schema.not, ancestors);
   }
 
   // Handle nullable
