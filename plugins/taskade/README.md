@@ -1,4 +1,4 @@
-<!-- Generated from taskade/skills version 0.8.0 by scripts/sync-mcp.sh. Edit the plugin in taskade/skills, not here. -->
+<!-- Generated from taskade/skills version 0.8.1 by scripts/sync-mcp.sh. Edit the plugin in taskade/skills, not here. -->
 
 # Taskade
 
@@ -31,7 +31,7 @@ Then run `/mcp`, select **taskade** and sign in.
 - **taskade-check-app**: checks the pages, lists and automations of your apps, each as pass, fail or not checked, with the fix. It changes nothing.
 - **taskade-fix-first-screen**: makes the first screen show the result at once on a phone, with one first action that saves with 0 AI credits and marked sample rows.
 - **taskade-secure-app**: checks who can sign in and which lists are private, reads who can use each list, and sets the sign-up with your yes (or names the 2 settings to confirm in Taskade).
-- **taskade-fix-flows**: makes your automations work, with a preview and your yes before each change.
+- **taskade-fix-flows**: finds and fixes what stops your automations, with a preview and your yes before each change.
 - **taskade-clone-kit**: copies an app kit and makes it yours in 3 steps.
 - **taskade-publish-app**: backs up an app, walks you through Publish in Taskade, publishes a kit version, and names the way back.
 - **taskade-build-agent**: creates or tunes an AI agent with instructions that you approve, the projects and files that it must know, and a few test questions.
