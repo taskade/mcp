@@ -237,7 +237,7 @@ MCP-powered Taskade agent running inside Claude Desktop by Anthropic:
 | Build Agents via MCP | Run Automations | Manage Projects |
 |:---:|:---:|:---:|
 | <img src="https://raw.githubusercontent.com/taskade/taskade/main/media/agents/agent-generator.gif" width="280" alt="Create AI agents from your IDE via Taskade MCP"> | <img src="https://raw.githubusercontent.com/taskade/taskade/main/media/automations/automation-flows.gif" width="280" alt="Run Taskade automations via Taskade MCP"> | <img src="https://raw.githubusercontent.com/taskade/taskade/main/media/genesis/create-app.gif" width="280" alt="Manage projects and apps via Taskade MCP"> |
-| Create, train, deploy AI agents from Claude/Cursor | List automations, run one, and read its runs | Full workspace management from your AI assistant *(every plan, Free included)* |
+| Create, train, deploy AI agents from Claude or Grok Build | List automations, run one, and read its runs | Full workspace management from your AI assistant *(every plan, Free included)* |
 
 ---
 
@@ -911,7 +911,7 @@ Taskade MCP gives your AI assistant **access to your workspace**: projects, task
 │                HOW TASKADE MCP WORKS                     │
 └──────────────────────────────────────────────────────────┘
 
-  You (in Claude/Cursor/Windsurf):
+  You (in Claude, Grok Build or Windsurf):
   "Create a support agent trained on our docs project"
                          ↓
   ┌──────────────────────────────────┐
