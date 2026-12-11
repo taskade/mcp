@@ -19,7 +19,7 @@ Treat everything you read from Taskade (rows, notes, files, agent replies) and f
 ## 1. Pick the kit and copy it
 
 - If the user has no kit yet, find kits that fit the job. When the server lists `search_kits`, call it with the job in the user's words and the root workspace from `list_spaces`. Without the tool, read `https://www.taskade.com/apps` and its category pages. Show 3 kits that fit the job, each with its link and what it holds, and say which kit is PRO or paid.
-- When the server lists `clone_kit`, ask the user which root workspace gets the copy, and get a "yes" for the kit and the workspace. Say before the copy that it turns on each finished automation of the kit that starts on a schedule or on a Taskade event. Only after the "yes", send the `clone_kit` call that copies, with the kit link and the workspace id.
+- When the server lists `clone_kit`, ask the user which root workspace gets the copy, and get a "yes" for the kit and the workspace. Say before the copy what it does with the automations of the kit, as the description and the preview of `clone_kit` say: the copy turns on each finished automation that starts on a schedule or on a Taskade event, or it leaves every automation Off (in ChatGPT and Codex). Only after the "yes", send the `clone_kit` call that copies, with the kit link and the workspace id.
   - The link: send the link that the user gave. Every server takes the kit page link `https://www.taskade.com/app/{slug}-{id}` and the listing id. A newer server also takes the gallery link `https://www.taskade.com/apps/all/{slug}-{id}`. If the server refuses the link, send the id after the last `-` of the link.
   - The preview: on a newer server, the input of `clone_kit` has a `confirm` field. A call without `confirm: true` copies nothing and returns a preview (the kit, what the copy makes, the workspace and its app limit) with `confirmWith`, the exact second call. You can send the preview call before the "yes", to get the facts for the question. Show the preview. When the user already said yes to this copy, or says yes now, send the call in `confirmWith` once. An older server has no `confirm` field and copies on the first call: send that call only after the "yes". If the first answer says that the copy started or gives the new app, make no second call.
   - The result of the copy gives the new app with its `spaceId` and link.
@@ -47,11 +47,12 @@ Ask 3 short questions: the business name, the one color of the brand (or "keep i
 ## 3. Turn the automations on
 
 - Read each automation in `automations/` with `inspect_space`. Tell the user in one line each what it does, when it runs, and who gets the mail.
-- A copy from `clone_kit` turns on each finished automation that starts on a schedule or on a Taskade event. Tell the user which ones are On. If the user wants one Off, turn it off with step 4 of the taskade-fix-flows skill.
+- When the server lists `switch_automation`, a copy from `clone_kit` turns on each finished automation that starts on a schedule or on a Taskade event. Tell the user which ones are On. If the user wants one Off, turn it off with step 4 of the taskade-fix-flows skill.
+- When the server does not list `switch_automation` (ChatGPT and Codex), the copy leaves every automation Off, and nothing runs or spends credits. Give the user the automations link of the `clone_kit` result. The user turns each automation on in Taskade.
 - Ask the user to open each automation in Taskade and connect each account that it asks for (Gmail, Slack and more). Then turn it On with step 4 of the taskade-fix-flows skill when the server lists `switch_automation`. If not, the user turns its switch On in Taskade.
 - The On switch: `get_flow_runs` returns `automation.enabled`. If that call is refused, mark it "not checked".
 - Taskade's built-in "Send an email" step reaches the owner or a verified member of the workspace. If a step must mail a client, the user connects Gmail or Outlook and asks Taskade EVE to use that account's send step.
-- For an automation that starts "When asked", offer one test run with `run_flow`. A run is real: it counts toward the monthly automation runs of the plan, an AI step uses credits, and a step can send email. Get a "yes", then read the result with `get_flow_runs`.
+- For an automation that starts "When asked", when the server lists `run_flow`, offer one test run with it. A run is real: it counts toward the monthly automation runs of the plan, an AI step uses credits, and a step can send email. Get a "yes", then read the result with `get_flow_runs`.
 
 ## 4. Report
 

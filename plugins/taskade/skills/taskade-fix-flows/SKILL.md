@@ -23,7 +23,7 @@ Look at the tool list of the Taskade server first. Use a tool below only when th
 - If it lists `edit_automation`, read the steps and change the value of a step setting with it (step 3).
 - If it lists `switch_automation`, turn an automation on or off with it (step 4).
 - If it lists `add_automation_step`, add a step at the end of an automation that is Off with it (step 3, "Add a step at the end").
-- If it lists none of these tools, write one request for Taskade EVE for each fix (step 5). The owner turns the automation on or off in Taskade.
+- If it lists none of these tools, write one request for Taskade EVE for each fix (step 5). The owner turns the automation on or off in Taskade. ChatGPT and Codex get none of these tools and no `run_flow`: there you read the automations and their runs, and write the fixes for Taskade EVE.
 - If it lists only one, use it for its part, and step 5 for the rest.
 
 Tell the owner the path in one line, for example: "I can fix your automations here, with a preview and your yes before each change." Or: "I will write the fix for Taskade EVE, and you give it to Taskade EVE in your app."
@@ -118,11 +118,12 @@ If the automation is already On, a turn on says so, and nothing changes. A turn 
 
 ## 5. Without the tools: the request for Taskade EVE
 
-Write one request for each fix, in the owner's words, for example: "Change the Weekly status automation: mail the summary to me, not to the client, and write it from the row fields with no AI step." Give the app link `https://www.taskade.com/spaces/{spaceId}`. The owner opens it and gives the request to Taskade EVE there. Then the owner turns the automation on in Taskade, on its page `https://www.taskade.com/flows/{flowId}`, or you turn it on with step 4.
+Write one request for each fix, in the owner's words, for example: "Change the Weekly status automation: mail the summary to me, not to the client, and write it from the row fields with no AI step." Give the app link `https://www.taskade.com/spaces/{spaceId}`. The owner opens it and gives the request to Taskade EVE there. Then the owner turns the automation on in Taskade, on its page `https://www.taskade.com/flows/{flowId}`, or you turn it on with step 4 when the server lists `switch_automation`.
 
 ## 6. Prove one run
 
-- An automation that starts "When asked" (a manual start): before you call `run_flow`, tell the owner that the run is real. It counts toward the monthly automation runs of the plan. An AI step spends credits, and a step can send email or act in a connected app. Call it once, only after a yes. Then read `get_flow_runs`. If `run_flow` returns `unknown` or `running`, do not call it again: read `get_flow_runs`.
+- An automation that starts "When asked" (a manual start), when the server lists `run_flow`: before you call `run_flow`, tell the owner that the run is real. It counts toward the monthly automation runs of the plan. An AI step spends credits, and a step can send email or act in a connected app. Call it once, only after a yes. Then read `get_flow_runs`. If `run_flow` returns `unknown` or `running`, do not call it again: read `get_flow_runs`.
+- Without `run_flow`, the owner runs it once in Taskade, on its page. Then read `get_flow_runs`.
 - Any other start (a schedule, a new row, a form): do not start a run. Tell the owner when the next run starts, and read `get_flow_runs` after that time.
 
 ## 7. Report
