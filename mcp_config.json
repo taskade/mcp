@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "taskade": {
+      "serverUrl": "https://www.taskade.com/mcp"
+    }
+  }
+}

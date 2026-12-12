@@ -1,0 +1,18 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "taskade",
+  "displayName": "Taskade",
+  "version": "0.8.3",
+  "description": "Connect Antigravity to your Taskade workspace through the hosted Taskade MCP server: projects, tasks, AI agents, automations and Taskade Genesis apps, on every Taskade plan.",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "Plan a client portal app in Taskade and send the build to Taskade EVE",
+    "Check my Taskade apps and tell me what to fix first",
+    "Import this spreadsheet of leads into my Taskade CRM and skip duplicates"
+  ],
+  "author": { "name": "Taskade", "email": "hello@taskade.com", "url": "https://www.taskade.com" },
+  "homepage": "https://www.taskade.com/mcp",
+  "repository": "https://github.com/taskade/mcp",
+  "license": "MIT",
+  "keywords": ["taskade", "genesis", "mcp", "projects", "agents", "automations", "no-code"]
+}

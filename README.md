@@ -175,7 +175,7 @@ This repository holds:
 - [What you can do](#what-you-can-do)
 - [Hosted server or local package](#hosted-server-or-local-package)
 - [Agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-grok-build-formerly-cursor)
-- [Taskade MCP server: quick start](#taskade-mcp-server-quick-start) (Claude, Claude Code, Codex, ChatGPT, Grok Build (formerly Cursor), VS Code, Windsurf, other clients)
+- [Taskade MCP server: quick start](#taskade-mcp-server-quick-start) (Claude, Claude Code, Codex, ChatGPT, Grok Build (formerly Cursor), VS Code, Windsurf, OpenCode, other clients)
 - [Hosted tools](#hosted-tools)
 - [Example prompts](#example-prompts)
 - [FAQ](#faq)
@@ -373,6 +373,23 @@ Windsurf is now Devin Desktop. Add this to `~/.config/devin/mcp_config.json` (`%
 If Devin Desktop does not open a sign-in page, add the `headers` block from the next section.
 
 An older Windsurf install reads `~/.codeium/windsurf/mcp_config.json`, and its field for the server address is `serverUrl`, not `url`.
+
+### OpenCode
+
+Add this to `opencode.json` at the root of your project (one project) or to `~/.config/opencode/opencode.json` (all projects). OpenCode 1 and OpenCode 2 both read this form:
+
+```json
+{
+  "mcp": {
+    "taskade": {
+      "type": "remote",
+      "url": "https://www.taskade.com/mcp"
+    }
+  }
+}
+```
+
+Run `opencode mcp auth taskade`. It opens Taskade in your browser. Sign in and allow access.
 
 ### Other clients and servers (API token)
 
