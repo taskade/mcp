@@ -1,5 +1,11 @@
 # @taskade/mcp-openapi-codegen
 
+## 0.0.11
+
+### Patch Changes
+
+- [#211](https://github.com/taskade/mcp/pull/211) [`4cff637`](https://github.com/taskade/mcp/commit/4cff6377855022fb1e8c0205b93ccf94f7bff69c) Thanks [@johnxie](https://github.com/johnxie)! - Publish the npm package text of #207. The package has a description and keywords. Version 0.0.10 had neither, so npm showed the first line of the README. `repository.directory` makes the npm page link to `packages/openapi-codegen`. The code does not change: the files in `dist/` and `src/runtime.ts` are the same as in 0.0.10.
+
 ## 0.0.10
 
 ### Patch Changes

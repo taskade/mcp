@@ -1,6 +1,6 @@
 {
   "name": "@taskade/mcp-openapi-codegen",
-  "version": "0.0.10",
+  "version": "0.0.11",
   "description": "Generate MCP tools from an OpenAPI spec, from a file or a URL. Writes a TypeScript file that registers the API operations as tools on an MCP server. The Taskade MCP server uses it.",
   "author": "Prev Wong",
   "license": "MIT",
