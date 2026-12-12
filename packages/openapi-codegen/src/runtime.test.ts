@@ -56,6 +56,21 @@ describe('prepareToolCallOperation', () => {
     expect(getResult.headers['Content-Type']).toBeUndefined();
     expect(getResult.headers['Accept']).toBeUndefined();
 
+    const headResult = prepareToolCallOperation({
+      name: 'projectHead',
+      path: '/projects/{projectId}',
+      method: 'HEAD',
+      input: { projectId: 'p1', optionalFilter: undefined, extraNull: null },
+      pathParamKeys: ['projectId'],
+      queryParamKeys: [],
+    });
+
+    expect(headResult.url).toBe('/projects/p1');
+    expect(headResult.method).toBe('HEAD');
+    expect(headResult.body).toBeUndefined();
+    expect(headResult.headers['Content-Type']).toBeUndefined();
+    expect(headResult.headers['Accept']).toBeUndefined();
+
     const postResult = prepareToolCallOperation({
       name: 'createTask',
       path: '/createTask',
@@ -64,6 +79,20 @@ describe('prepareToolCallOperation', () => {
     });
 
     expect(JSON.parse(postResult.body as string)).toEqual({ taskId: null });
+  });
+
+  it('sends no body and sets no Content-Type for a POST whose keys are all undefined (#186)', () => {
+    const result = prepareToolCallOperation({
+      name: 'createTask',
+      path: '/createTask',
+      method: 'POST',
+      input: { title: undefined, note: undefined },
+    });
+
+    expect(result.method).toBe('POST');
+    expect(result.body).toBeUndefined();
+    expect(result.headers['Content-Type']).toBeUndefined();
+    expect(result.headers['Accept']).toBeUndefined();
   });
 });
 
@@ -366,6 +395,69 @@ describe('OpenAPIToolRuntimeConfig.executeToolCall with real fetch', () => {
       expect(seenUrl).toBe('/projects/p1');
       expect(seenContentType).toBeUndefined();
       expect(seenBody).toBe('');
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('sends no body for a POST whose keys are all undefined and supports HEAD requests (#186)', async () => {
+    const observed: Array<{
+      method?: string;
+      url?: string;
+      contentType?: string;
+      body: string;
+    }> = [];
+
+    const server = createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk) => {
+        body += chunk;
+      });
+      req.on('end', () => {
+        observed.push({
+          method: req.method,
+          url: req.url,
+          contentType: req.headers['content-type'],
+          body,
+        });
+        if (req.method === 'HEAD') {
+          res.writeHead(200);
+          res.end();
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+    try {
+      const { port } = server.address() as AddressInfo;
+      const config = new OpenAPIToolRuntimeConfig({ url: `http://127.0.0.1:${port}` });
+
+      const postResult = await config.executeToolCall({
+        name: 'createTask',
+        path: '/tasks',
+        method: 'POST',
+        input: { title: undefined, description: undefined },
+      });
+      expect(postResult.isError).toBeFalsy();
+      expect(postResult.content).toEqual([{ type: 'text', text: '{"ok":true}' }]);
+
+      const headResult = await config.executeToolCall({
+        name: 'checkTask',
+        path: '/tasks/{taskId}',
+        method: 'HEAD',
+        input: { taskId: 't1', extra: null },
+        pathParamKeys: ['taskId'],
+      });
+      expect(headResult.isError).toBeFalsy();
+      expect(headResult.content).toEqual([{ type: 'text', text: 'null' }]);
+
+      expect(observed).toEqual([
+        { method: 'POST', url: '/tasks', contentType: undefined, body: '' },
+        { method: 'HEAD', url: '/tasks/t1', contentType: undefined, body: '' },
+      ]);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

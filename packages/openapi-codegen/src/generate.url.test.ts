@@ -1,7 +1,9 @@
 import fs from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { pathToFileURL } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   BASE_SPEC,
@@ -15,6 +17,33 @@ import {
 import { generateMcpTools } from './index';
 
 const { specFile, writeSpec, outputFile, serve } = createWorkspace();
+
+const extraServers: http.Server[] = [];
+afterEach(async () => {
+  await Promise.all(
+    extraServers.splice(0).map(
+      (server) =>
+        new Promise<void>((resolve) => {
+          server.closeAllConnections();
+          server.close(() => resolve());
+        }),
+    ),
+  );
+});
+
+const startCustomServer = async (
+  handler: (req: http.IncomingMessage, res: http.ServerResponse) => void,
+) => {
+  const requests: string[] = [];
+  const server = http.createServer((req, res) => {
+    requests.push(req.url ?? '');
+    handler(req, res);
+  });
+  extraServers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return { origin: `http://127.0.0.1:${port}`, requests };
+};
 
 describe('generateMcpTools from a URL', () => {
   it('loads a spec over http and resolves its internal $ref', async () => {
@@ -121,5 +150,243 @@ describe('generateMcpTools errors', () => {
     expect(error.message).not.toContain('meta.json');
     expect(error.message).not.toContain('other.json');
     expect(error.cause).toBeUndefined();
+  });
+});
+
+describe('generateMcpTools URL redirects, size limits, timeout and OpenAPI $ref positions (#186)', () => {
+  it('follows redirects across hosts by default and loads YAML as well as JSON', async () => {
+    const target = await startCustomServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/yaml' });
+      res.end(
+        [
+          'openapi: 3.0.0',
+          'info: { title: Redirected YAML, version: 1.0.0 }',
+          'paths:',
+          '  /ping:',
+          '    get:',
+          '      operationId: pingGet',
+          '      responses: { "200": { description: ok } }',
+          '',
+        ].join('\n'),
+      );
+    });
+    const redirector = await startCustomServer((_req, res) => {
+      res.writeHead(302, { location: `${target.origin}/spec.yaml?token=secret` });
+      res.end();
+    });
+
+    const output = await generateMcpTools({ specPath: `${redirector.origin}/start` });
+
+    expect(toolNames(output)).toEqual(['pingGet']);
+    expect(target.requests).toEqual(['/spec.yaml?token=secret']);
+  });
+
+  it('refuses any redirect when redirects is "refuse" without requesting the target or writing output', async () => {
+    const target = await serve(BASE_SPEC);
+    const redirector = await startCustomServer((_req, res) => {
+      res.writeHead(301, { location: `${target.origin}/openapi.json?sig=secret` });
+      res.end();
+    });
+    const file = outputFile('refused-redirect.ts');
+
+    const error = await rejection(`${redirector.origin}/start?key=topsecret`, file, {
+      redirects: 'refuse',
+    });
+
+    expect(error.message).toBe(
+      `generateMcpTools: refused a redirect from ${redirector.origin}/start (redirects is "refuse").`,
+    );
+    expect(error.message).not.toContain('secret');
+    expect(error.cause).toBeUndefined();
+    expect(target.requests).toEqual([]);
+    expect(fs.existsSync(file)).toBe(false);
+  });
+
+  it('allows same-host redirects and refuses cross-host redirects when redirects is "same-host"', async () => {
+    const sameHost = await startCustomServer((req, res) => {
+      if (req.url?.startsWith('/old')) {
+        res.writeHead(307, { location: '/openapi.json' });
+        res.end();
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(BASE_SPEC));
+    });
+
+    const allowed = await generateMcpTools({
+      specPath: `${sameHost.origin}/old`,
+      redirects: 'same-host',
+    });
+    expect(toolNames(allowed)).toContain('listThings');
+
+    const otherHost = await serve(BASE_SPEC);
+    const crossHost = await startCustomServer((_req, res) => {
+      res.writeHead(302, { location: `${otherHost.origin}/openapi.json?sig=secret` });
+      res.end();
+    });
+    const file = outputFile('cross-host.ts');
+
+    const error = await rejection(`${crossHost.origin}/start?token=abc`, file, {
+      redirects: 'same-host',
+    });
+
+    expect(error.message).toBe(
+      `generateMcpTools: refused a redirect from ${crossHost.origin}/start to another host (redirects is "same-host").`,
+    );
+    expect(error.message).not.toContain('secret');
+    expect(error.message).not.toContain('abc');
+    expect(error.cause).toBeUndefined();
+    expect(otherHost.requests).toEqual([]);
+    expect(fs.existsSync(file)).toBe(false);
+  });
+
+  it('refuses a redirect to a non-http(s) scheme even when redirects is "follow"', async () => {
+    const redirector = await startCustomServer((_req, res) => {
+      res.writeHead(302, { location: 'file:///etc/hosts' });
+      res.end();
+    });
+
+    const error = await rejection(`${redirector.origin}/start`, undefined, {
+      redirects: 'follow',
+    });
+
+    expect(error.message).toBe(
+      `generateMcpTools: refused a redirect from ${redirector.origin}/start to a non-http(s) URL.`,
+    );
+    expect(error.cause).toBeUndefined();
+  });
+
+  it('enforces maxBytes on both Content-Length and chunked responses and writes nothing', async () => {
+    const payload = JSON.stringify(BASE_SPEC);
+    const limit = 64;
+    const declared = await startCustomServer((_req, res) => {
+      res.writeHead(200, {
+        'content-type': 'application/json',
+        'content-length': String(Buffer.byteLength(payload)),
+      });
+      res.end(payload);
+    });
+    const fileA = outputFile('too-large-declared.ts');
+
+    const errDeclared = await rejection(`${declared.origin}/openapi.json?token=abc`, fileA, {
+      maxBytes: limit,
+    });
+    expect(errDeclared.message).toBe(
+      `generateMcpTools: the OpenAPI spec at ${declared.origin}/openapi.json exceeds the ${limit}-byte limit.`,
+    );
+    expect(errDeclared.cause).toBeUndefined();
+    expect(fs.existsSync(fileA)).toBe(false);
+
+    const chunked = await startCustomServer((_req, res) => {
+      res.writeHead(200, {
+        'content-type': 'application/json',
+        'transfer-encoding': 'chunked',
+      });
+      res.write(payload.slice(0, 40));
+      res.end(payload.slice(40));
+    });
+    const fileB = outputFile('too-large-chunked.ts');
+
+    const errChunked = await rejection(`${chunked.origin}/openapi.json`, fileB, {
+      maxBytes: limit,
+    });
+    expect(errChunked.message).toBe(
+      `generateMcpTools: the OpenAPI spec at ${chunked.origin}/openapi.json exceeds the ${limit}-byte limit.`,
+    );
+    expect(errChunked.cause).toBeUndefined();
+    expect(fs.existsSync(fileB)).toBe(false);
+  });
+
+  it('keeps timeoutMs active across the whole body download, not only until headers arrive', async () => {
+    const slowBody = await startCustomServer((_req, res) => {
+      res.writeHead(200, {
+        'content-type': 'application/json',
+        'transfer-encoding': 'chunked',
+      });
+      res.write('{"openapi":"3.0.0",');
+      // Stall without ending the response stream so headers succeed immediately while body hangs.
+    });
+    const file = outputFile('timed-out-body.ts');
+
+    const error = await rejection(`${slowBody.origin}/openapi.json?token=secret`, file, {
+      timeoutMs: 60,
+    });
+
+    expect(error.message).toBe(
+      `generateMcpTools: timed out after 60 ms while loading the OpenAPI spec from ${slowBody.origin}/openapi.json.`,
+    );
+    expect(error.message).not.toContain('secret');
+    expect(error.cause).toBeUndefined();
+    expect(fs.existsSync(file)).toBe(false);
+  });
+
+  it('allows literal $ref keys inside examples, defaults, extensions and property names while refusing external $refs at OpenAPI reference positions', async () => {
+    const specWithLiteralRefs = {
+      openapi: '3.0.0',
+      info: { title: 'Literal Ref Example API', version: '1.0.0' },
+      'x-vendor': { $ref: 'https://other.example/vendor.json' },
+      paths: {
+        '/pointers': {
+          post: {
+            operationId: 'resolvePointer',
+            parameters: [
+              {
+                name: 'hint',
+                in: 'query',
+                schema: { type: 'string', default: { $ref: 'literal-default' } },
+                example: { $ref: 'https://other.example/param-example.json' },
+                examples: {
+                  sample: {
+                    summary: 'Literal $ref in example value',
+                    value: { $ref: 'file:///etc/hosts' },
+                  },
+                },
+              },
+            ],
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  example: { $ref: './relative-example.json' },
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      $ref: { type: 'string', description: 'Literal $ref payload field' },
+                    },
+                    required: ['$ref'],
+                    example: { $ref: 'https://example.com/items/1' },
+                  },
+                },
+              },
+            },
+            responses: {
+              '200': {
+                description: 'ok',
+                content: {
+                  'application/json': {
+                    schema: { type: 'object' },
+                    example: { $ref: 'some-value' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    const { origin } = await serve(specWithLiteralRefs);
+    const output = await generateMcpTools({ specPath: `${origin}/openapi.json` });
+    expect(toolNames(output)).toEqual(['resolvePointer']);
+    expect(output).toContain('$ref: z.string().describe("Literal $ref payload field")');
+
+    // A real ExampleObject ReferenceObject (`examples.sample = { $ref: ... }`) is still refused.
+    const specWithExternalExampleRef = structuredClone(BASE_SPEC) as any;
+    specWithExternalExampleRef.paths['/things'].get.parameters[0].examples = {
+      externalSample: { $ref: './external-example.json' },
+    };
+    const badExampleRefServer = await serve(specWithExternalExampleRef);
+    const err = await rejection(`${badExampleRefServer.origin}/openapi.json`);
+    expect(err.message).toContain('has a $ref to another document.');
   });
 });
