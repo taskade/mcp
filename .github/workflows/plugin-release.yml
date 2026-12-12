@@ -45,10 +45,11 @@ jobs:
         id: version
         run: |
           set -euo pipefail
-          # `jq -j` adds no line break. The `x` stops the command substitution from
-          # removing line breaks at the end of the value, so the check sees the
-          # exact value.
-          version="$(jq -j '.version | strings' plugin.json; printf x)"
+          # jq runs as its own command, so a parse error stops the step. `jq -j` adds
+          # no line break. The `x` stops the command substitution from removing line
+          # breaks at the end of the value, so the check sees the exact value.
+          jq -j '.version | strings' plugin.json > "${RUNNER_TEMP}/plugin-version.txt"
+          version="$(cat "${RUNNER_TEMP}/plugin-version.txt"; printf x)"
           version="${version%x}"
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error file=plugin.json::The version in plugin.json is not in the form MAJOR.MINOR.PATCH."
