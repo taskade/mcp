@@ -45,14 +45,18 @@ jobs:
         id: version
         run: |
           set -euo pipefail
-          version="$(jq -r '.version | strings' plugin.json)"
+          # `jq -j` adds no line break. The `x` stops the command substitution from
+          # removing line breaks at the end of the value, so the check sees the
+          # exact value.
+          version="$(jq -j '.version | strings' plugin.json; printf x)"
+          version="${version%x}"
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error file=plugin.json::The version in plugin.json is not in the form MAJOR.MINOR.PATCH."
             exit 1
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
 
-      - name: Check for the release and the tag
+      - name: Check for the release
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
@@ -67,12 +71,6 @@ jobs:
           fi
           if ! grep -q "HTTP 404" "$errors"; then
             cat "$errors" >&2
-            exit 1
-          fi
-          # A tag with no release can point to another commit. Stop, so that the
-          # release never lands on a commit that this run did not read.
-          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --silent 2> /dev/null; then
-            echo "::error::The tag ${TAG} exists, but it has no release. Create the release by hand, or delete the tag."
             exit 1
           fi
           echo "create=true" >> "$GITHUB_OUTPUT"
@@ -94,9 +92,20 @@ jobs:
             echo 'qwen extensions install taskade/mcp:taskade'
             echo '```'
           } > "$notes"
+          # Create the tag on the pushed commit first. This call fails when the tag
+          # exists, so the release below uses a tag that points to this commit, even
+          # if another actor creates the tag during this run.
+          if ! gh api "repos/${GITHUB_REPOSITORY}/git/refs" \
+            -f "ref=refs/tags/${tag}" -f "sha=${GITHUB_SHA}" --silent; then
+            tag_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq '.object.sha')"
+            if [ "$tag_sha" != "$GITHUB_SHA" ]; then
+              echo "::error::The tag ${tag} exists on another commit. Create the release by hand, or delete the tag."
+              exit 1
+            fi
+          fi
           gh release create "$tag" \
             --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
+            --verify-tag \
             --title "Taskade plugin ${VERSION}" \
             --notes-file "$notes" \
             --latest
