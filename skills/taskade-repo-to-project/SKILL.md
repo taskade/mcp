@@ -18,7 +18,7 @@ Rules for the whole job:
 ## Before you start
 
 - If Taskade workspace tools such as `list_spaces` are in your tool list, skip this section. A sign-in tool of your client is not a Taskade tool. If your client loads tools on demand, search the list first.
-- If the Taskade plugin is installed or your client has a Taskade server, and no Taskade tools show, ask the user to sign in to that server. In Claude Code the user runs `/mcp`, picks taskade and signs in. In another client the user signs in from the connector or server settings of the client. Do not add a second server. Only with no Taskade server at all, connect `https://www.taskade.com/mcp` before the first step that calls a Taskade tool. Follow "Connect" in `https://www.taskade.com/SKILL.md`, or in the taskade skill when it is installed.
+- If the Taskade plugin is installed or your client has a Taskade server, and no Taskade tools show, ask the user to sign in to that server. In Claude Code the user runs `/mcp`, picks taskade and signs in. In another client the user signs in from the connector or server settings of the client. Do not add a second server. Only with no Taskade server at all, connect `https://www.taskade.com/mcp` before the first step that calls a Taskade tool. Use "Connect" in the taskade skill when it is installed. If it is not installed, add the server with the command of your client for a remote MCP server, or give the user the setup link `https://www.taskade.com/mcp` to open.
 - MCP access is part of every Taskade plan, Free included. Each person has a daily number of MCP calls, set by the plan of the workspace. If `list_spaces` returns `hiddenForPlan` and a `hint`, show the hint to the user. The hint holds the link to the plans.
 - If a later call is refused with `error.class` `plan` or `limit`, do not send it again. Tell the user what the refusal says, and offer the options of its `paywall` (`actions`), links included. Without `paywall`, link `https://www.taskade.com/pricing`. If the user cannot connect, do only the steps that need no Taskade tool, and name the steps that are left.
 
@@ -28,7 +28,7 @@ Read the repository on disk. Do not call Taskade yet.
 
 - **Plan files**: `PRD.md`, `ROADMAP.md`, `TODO.md`, `CHANGELOG.md` sections named "Unreleased", and specs under `docs/`. Ask the user which files are plans when the names are not clear.
 - **Comments**: `git grep -n -I -w -E 'TODO|FIXME' -- . ':(exclude,glob)**/.env*' ':(exclude,glob)**/*.pem' ':(exclude,glob)**/*.key' ':(exclude,glob)**/*secret*' ':(exclude,glob)**/*credential*'` lists tracked text files only, so untracked files and build output stay out. Keep the exclude lines. A tracked `.env` file is common, and without them the command prints its secret lines. Do not use `\b` in the pattern: the macOS `git grep` matches nothing with it. Leave out vendored code, generated files and lock files.
-- **Issues**: only if `gh auth status` succeeds. `gh issue list --state open --limit 200 --json number,title,url,labels,milestone,assignees`. If `gh` is missing or not signed in, or the repository has no GitHub remote, say so and continue without issues.
+- **Issues**: if the request does not name GitHub issues, ask once whether to add the open issues too. Read them only when the user wants them, and only if `gh auth status` succeeds: `gh issue list --state open --limit 200 --json number,title,url,labels,milestone,assignees`. If `gh` is missing or not signed in, or the repository has no GitHub remote, say so and continue without issues.
 
 Show the user what you found before anything else: a count for each kind, then up to 10 items of each kind with the file and line or the issue number. Mark each doubtful item, for example a TODO inside a test fixture, a string that only contains the word TODO, or a roadmap line that is a heading and not a task. If more than 300 items match, ask the user to pick folders, labels or files first.
 
@@ -113,7 +113,7 @@ Show the plan table and get a "yes":
 - **Add**: a new source. Write it as in step 4. A new section is a `create_task` with no fields at the top level.
 - **Update**: the source title changed. Show the Taskade title beside the source title, because the team can rename a task on purpose. Use `update_task` (one line, `contentType: "text/plain"`) and `set_task_note`.
 - **Move**: the milestone or area changed. Use `move_task` with the new section as `targetTaskId` and `placement: "beforeend"`. The nested tasks move with it.
-- **Complete**: the source is gone, closed or checked off. Use `complete_task`, never a delete. It refuses a task that is already done, so complete only open tasks.
+- **Complete**: the source is gone, closed or checked off. Use `complete_task`, never a delete. It refuses a task that is already done, so complete only open tasks. A run that read no issues does not complete an issue task.
 - **Reopen**: a closed issue is open again. Use `uncomplete_task`.
 - A task with no Source that matches a source by title: offer to adopt it. Set its Source with `set_task_field_value` (the field id comes from `fieldIds` in the `list_tasks` reply).
 - A later run never changes Status, Priority, people or dates. The team owns them.
