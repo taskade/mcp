@@ -8,6 +8,8 @@ This is the official Taskade MCP server and agent plugin. [Taskade Genesis](http
 
 The hosted server works on every Taskade plan, Free included. Each plan sets a daily number of MCP calls for each person. [Compare plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Create a Taskade account](https://www.taskade.com/signup?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp)
 
+The home of the Taskade agent skills is [taskade/skills](https://github.com/taskade/skills). Install them with `npx skills add taskade/skills`.
+
 **One step.** Paste this to your agent:
 
 ```text
