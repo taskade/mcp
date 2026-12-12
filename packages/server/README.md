@@ -1,6 +1,6 @@
 # Taskade MCP Server — Workspace MCP (`@taskade/mcp-server`)
 
-The **Workspace MCP** server connects an MCP client that runs local stdio servers (Claude Desktop, Claude Code, Cursor, VS Code, Windsurf) to your Taskade workspace.
+The **Workspace MCP** server connects an MCP client that runs local stdio servers (Claude Desktop, Claude Code, Grok Build (formerly Cursor), VS Code, Windsurf) to your Taskade workspace.
 
 By default, the package connects to the hosted Taskade MCP server, `https://www.taskade.com/mcp`, with your token as a Bearer token. It serves the hosted tools with their names, and forwards each request. The hosted server works on every Taskade plan, Free included, with a daily number of MCP calls for each person.
 
