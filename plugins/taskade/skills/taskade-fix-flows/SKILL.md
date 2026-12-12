@@ -55,8 +55,8 @@ For each automation that needs a fix, propose one fix in one sentence, with the 
 - A failed step: read the `error` of the newest failed run, then pick the fix.
   - The error says that a connected account needs a new sign-in, or that the account refused the access: the owner reconnects that account in Taskade, on the automation page.
   - A field of the failed step holds a wrong value, for example a wrong address or a wrong name: change it with step 3.
-  - The fix needs a new step at the end: add it with step 3, "Add a step at the end", when the server lists `add_automation_step`.
-  - The fix needs a step in another place, a removed or a replaced step, or a different start: a request for Taskade EVE (step 5).
+  - The fix needs a new step at the end of the automation, of a branch path or of a loop: add it with step 3, "Add a step at the end", when the server lists `add_automation_step`.
+  - The fix needs a step before another step, a removed, moved or replaced step, or a different start: a request for Taskade EVE (step 5).
   - The error names no cause that you can fix: give the owner the failed step and the error, with the automation link.
 - A mail to a client address: the mail goes to the owner, who forwards it or replies. You make it with `edit_automation` when the read shows the recipient field with `editable: true`. Otherwise, it is a request for Taskade EVE.
 - A mail that must reach a person outside the workspace: a send step of a connected Gmail or Outlook account. This is a request for Taskade EVE, and the owner connects the account when Taskade EVE asks.
@@ -89,14 +89,14 @@ A change through `edit_automation` does not add or remove a step, connect an acc
 
 ### Add a step at the end
 
-Use this only when the server lists `add_automation_step`. It adds one step after the last step of the automation. It does not put a step inside a branch or a loop, and it does not remove a step.
+Use this only when the server lists `add_automation_step`. It adds one step after the last step of the automation. With `parentStepId` (the name of a branch or a loop), it adds the step after the last step of that loop, or of the branch path that you name in `path`. The step can be an integration step, or a filter, a branch, a loop, a wait or an approval. It does not put a step before another step, and it does not remove or move a step.
 
-1. Find the step and its fields with `list_automation_pieces`: first with no `piece` for the integrations, then with the `piece` for its steps and fields.
+1. For an integration step, find the step and its fields with `list_automation_pieces`: first with no `piece` for the integrations, then with the `piece` for its steps and fields. A filter, a branch, a loop, a wait or an approval is a `type` with its own fields, and needs no `piece`.
 2. Show the owner the step and each field value in plain words, and get a yes.
 3. If the automation is On, the tool refuses it, and nothing changes. Note that it was On. Turn it off with step 4, with its own preview and yes. A turn off deletes the link of a shared form for good, and the step 4 preview says so. If the server does not list `switch_automation`, the owner turns it off in Taskade. Then add the step.
 4. Call `add_automation_step` with the `spaceId`, the `flowId` and the step. Leave out a secret field. The owner sets a connected account and a secret field in Taskade, never in the chat.
 5. Show the owner `toTurnOn`, `needsAccount` and the automation link of the result. The owner finishes each named part in Taskade. When the last missing part is an account, connecting it can turn the automation on at once: say so before the owner connects it, and read the state again after. If the automation was On before item 3, offer to turn it on again with step 4, with its own preview and yes. If it was Off, leave it Off unless the owner asks.
-6. Read back with `edit_automation` and `mode: "read"` when the server lists it, and check that the new step is the last step.
+6. Read back with `edit_automation` and `mode: "read"` when the server lists it, and check that the new step is the last step of the automation, or of the branch path or the loop.
 
 The tool keeps no `undo` for a new step. The way back is to remove the step in Taskade, on the automation page. If the tool refuses, give the owner its text, and follow its `next` hint when it has one. Do not send the same call again unless the refusal says that a retry is safe.
 
