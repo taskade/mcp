@@ -58,6 +58,7 @@ const claudeIconFiles = new Set(['.claude-plugin/icon.png', '.claude-plugin/icon
 const manifestFiles = [
   'plugin.json',
   'gemini-extension.json',
+  '.antigravity-plugin/plugin.json',
   '.claude-plugin/plugin.json',
   '.claude-plugin/marketplace.json',
   '.cursor-plugin/plugin.json',
