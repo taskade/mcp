@@ -55,7 +55,7 @@ Skip this step when the server does not list `search_kits` or `clone_kit`.
    - Each kind of record, with its fields and the options of each fixed list.
    - Each agent: who uses it, and which records it answers from.
    - Each automation: its start, the time and the time zone, and who gets the mail.
-   - The pages. Ask for a sign-in only when the user asks for one, when each client must see only their own rows, or when the app holds private client data such as contact details, money or private notes. Then write: "Sign-up is by invitation (only people I add)." For a client portal, add: "Each client sees only their own rows. Staff see all rows. Staff pages check the Admin role."
+   - The pages. Ask for a sign-in only when the user asks for one, when each client must see only their own rows, or when the app holds private client data such as contact details, money or private notes. Then write one sign-up line: "Sign-up is by invitation (only people I add)." When strangers need their own accounts, as in a signup community or a member club, write "Sign-up is open to anyone." in its place. For a client portal, add: "Each client sees only their own rows. Staff see all rows. Staff pages check the Admin role."
    - "A list with other people's contact details, money or private notes is for signed-in users only. A public form only adds rows and never shows them."
    - The look, the language, and what is out of scope.
    - "The first screen has one button that saves a record by hand, with no AI. Each page shows 5 to 8 made-up sample rows, marked with the word Sample in a Text field named Sample. Each automation is complete, mails only me, and has no AI step."
