@@ -24,7 +24,7 @@
         "privacyPolicyURL": "https://www.taskade.com/privacy",
         "termsOfServiceURL": "https://www.taskade.com/terms",
         "defaultPrompt": [
-          "Plan a client portal app in Taskade and send the build to Taskade EVE",
+          "Launch a client portal app in Taskade and give me the live link",
           "Check my Taskade apps and tell me what to fix first",
           "Import this spreadsheet of leads into my Taskade CRM and skip duplicates"
         ]
