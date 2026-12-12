@@ -1,6 +1,6 @@
 ---
 name: taskade-fix-flows
-description: Fix, turn on or turn off the user's Taskade automations. Load it before any change or switch of an automation, because each one needs a preview, the owner's yes and a way back, and a turn off deletes the link of a shared form. It reads each automation and its last runs, finds the ones that are off, incomplete or failing, changes the value of a step setting, and can add a last step to an automation that is Off. A fix that the tools cannot make, for example a removed step, an approval step before a send or a different start, becomes a request for Taskade EVE. Use when the user says "my automation failed", "my automation does not run", "it uses too many credits", "the email never arrived", "turn my automation on", "turn off this automation" or "pause my automation". Not for a new automation or one run of an automation now (the front door taskade), a status report of the workspace (taskade-report), or the automations of a kit that the user just copied (taskade-clone-kit).
+description: Fix, change, turn on or turn off Taskade automations, each with a preview and the owner's yes. Load it before any change to an automation. Use when the user says "my automation failed", "the email never arrived" or "pause my automation". Not for a new automation or a run now (use taskade).
 ---
 
 # Make your Taskade automations work

@@ -1,6 +1,6 @@
 ---
 name: taskade-publish-app
-description: Release a Taskade Genesis app or a new version of an app kit safely, with a backup of the app files first, the publish step in Taskade, and a named way back. Use when the user says "publish my app", "release a new version", "update my kit", "back up my app", "export my app", "save a copy before I change it", "undo my last change", or "I want to publish a change safely". To change the app code, use taskade-fix-app instead. Next jobs are taskade-check-app before the release, taskade-secure-app before a first publish, taskade-report to watch the automations after it.
+description: Release a Taskade Genesis app or a new kit version safely, with a backup first and a named way back. Use when the user says "publish my app", "release a new version of my kit", "back up my app", "export my app" or "undo my last change". Not for a change to the app code (use taskade-fix-app).
 ---
 
 # Publish a Taskade app with a way back
@@ -74,5 +74,7 @@ Name the way back for each part:
 - **One app file:** put the backed-up text back with `write_file` `create`. It writes the whole file, also over a file that exists. Get a "yes" for each file.
 - **The whole app:** the app's Version History in Taskade restores an earlier version. After a restore, the owner publishes again.
 - **A kit version:** restore the app in Version History, then publish a new kit version from it. Only the newest 20 kit versions keep their saved copy.
+
+Offer the next job: a report that watches the automations after the release (taskade-report).
 
 Links on https://www.taskade.com: app `/spaces/{spaceId}`, project `/d/{projectId}`, automation `/flows/{flowId}`, agent `/agent/{agentId}`. Never invent another URL shape.
