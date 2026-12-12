@@ -1,6 +1,6 @@
 ---
 name: taskade
-description: Connect your AI agent to Taskade and run your workspace from the chat (projects, tasks, fields, agents, automations and Taskade Genesis app files) through the hosted Taskade MCP server. Use when the user mentions Taskade or a Taskade Genesis app, says "set up Taskade", "connect Taskade", "what can you do in Taskade", "what is in my workspace", "add a task", "show this as a board", "why is my calendar empty", or when a Taskade tool fails with a sign-in or plan error. For one job, use its skill. The job skills are taskade-build-app (a new app), taskade-check-app (a health check), taskade-fix-app (a fix), taskade-fix-first-screen (the first screen), taskade-secure-app (who can sign in), taskade-fix-flows (automations), taskade-clone-kit (copy a kit), taskade-spreadsheet-to-app (rows), taskade-publish-app (a release), taskade-report (a report), taskade-build-agent (an AI agent), taskade-know-my-business (a business profile), taskade-repo-to-project (the plan of a code repository) and taskade-markdown (a file).
+description: Connect the Taskade MCP server and run a workspace (projects, tasks, agents, automations). Use when the user mentions Taskade, says "what is in my workspace", "show this as a board" or "why is my calendar empty", or a Taskade tool returns a sign-in or plan error. For one job, use its skill.
 ---
 
 # Taskade
@@ -35,7 +35,7 @@ Three parties change a workspace. Send each job to the right one.
 
 `prompt_agent` talks to the agents of a workspace. Taskade EVE works inside Taskade. You write the request. When the server lists `build_app`, you send it to Taskade EVE, and it runs in the user's open Taskade tab after the user clicks Run there. Else the user starts it in Taskade. The owner picks who can open an app in the Publish menu ("Who can open it", or "Who can open it after you publish" before the first publish), and Taskade EVE can propose the setting. A `write_file` change to a live app can go live at once (see "Rules").
 
-When the server lists `switch_automation`, `edit_automation`, `app_access` and `app_users`, follow taskade-fix-flows for automations and taskade-secure-app for access and sign-up. Each change call previews first and needs the owner's yes. When the server lists `clone_kit`, follow taskade-clone-kit to copy a kit.
+When the server lists `switch_automation`, `edit_automation`, `app_access` and `app_users`, follow taskade-fix-flows for automations and taskade-secure-app for access and sign-up. Each change call previews first and needs the owner's yes. When the server lists `clone_kit`, follow taskade-clone-kit to copy a kit. When the user wants a new app and its live link at once ("build me a client portal and give me the link"), follow taskade-launch-app.
 
 ## Connect
 
@@ -90,6 +90,7 @@ After the setup, tell the user in two lines what you set up and how you checked 
 
 Then offer two or three jobs that fit the workspace, in plain words, and let the user pick one:
 
+- "Launch an app from one sentence and get its live link" (taskade-launch-app)
 - "Build a new app from your idea" (taskade-build-app)
 - "Copy an app kit and make it yours" (taskade-clone-kit)
 - "Check your apps and get the fixes in order" (taskade-check-app)
@@ -195,7 +196,7 @@ Write the request for the user. Use the user's words, and name each part separat
 6. The look and the language.
 7. What is out of scope.
 
-For a new app, the taskade-build-app skill adds the first publish contract to the request: one first action that saves with 0 credits, sample rows marked as samples, sign-up by invitation, private lists for private data, and automations that run with 0 credits.
+For a new app, the taskade-build-app skill adds the first publish contract to the request: one first action that saves with 0 credits, sample rows marked as samples, a sign-in only when the user asks for one or the app holds private client data, private lists for private data, and automations that run with 0 credits.
 
 Leave these out of a request: passwords, API keys and tokens (the user connects each account when Taskade EVE asks), and file names, packages and frameworks.
 
@@ -211,7 +212,7 @@ When the server does not list `build_app`, give the user a link. For a new app, 
 
 For a change to an existing app, give the request text and the app link `https://www.taskade.com/spaces/{spaceId}`. The user opens the app and gives the request to Taskade EVE there.
 
-A build uses the user's AI credits. When Taskade EVE finishes, it lists what it built, the defaults it chose and what it needs from the user. With `build_app`, `get_build` at `done` gives this summary and the app link. Without it, ask the user for the name of the new app. Then find its space in `list_spaces`, and read it with `inspect_space` and `list_projects`.
+A build uses the user's AI credits. When Taskade EVE finishes, it lists what it built, the defaults it chose and what it needs from the user. With `build_app`, `get_build` at `done` gives this summary and the app link in Taskade. When the server lists `list_my_apps`, its `link` is the live address of the app. Without `build_app`, ask the user for the name of the new app. Then find its space in `list_spaces`, and read it with `inspect_space` and `list_projects`.
 
 Put the data shape in the request, and bring in the real rows with MCP after the build. A new app gets its own space with its own data, so projects that you make before the build stay outside the app.
 
