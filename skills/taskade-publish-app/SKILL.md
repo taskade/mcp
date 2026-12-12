@@ -72,7 +72,8 @@ Way back: Version History in Taskade, or the backup files
 Name the way back for each part:
 
 - **One app file:** put the backed-up text back with `write_file` `create`. It writes the whole file, also over a file that exists. Get a "yes" for each file.
-- **The whole app:** the app's Version History in Taskade restores an earlier version. After a restore, the owner publishes again.
+- **The whole app:** the app's Version History in Taskade restores an earlier version. After a restore, the owner publishes again. When the server lists `app_versions`, it lists the versions of the app, and `mode` "restore" puts the app back to one of them. A call without `confirm: true` changes nothing and shows what will change. Show it, and get the user's "yes" first. On an app that publishes on its own, the restored version goes live when its build passes.
+- **A full copy:** the owner uses **Publish > Download .tsk**. When the server lists `export_app`, it gives a download link of the app as a .tsk backup file, with its projects and rows. The link works for a short time, and anyone who has the link can download the whole app. Download the file at once, or give the link only to the user. Do not store the link.
 - **A kit version:** restore the app in Version History, then publish a new kit version from it. Only the newest 20 kit versions keep their saved copy.
 
 Offer the next job: a report that watches the automations after the release (taskade-report).

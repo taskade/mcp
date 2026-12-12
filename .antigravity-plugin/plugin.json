@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "taskade",
   "displayName": "Taskade",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Connect Antigravity to your Taskade workspace through the hosted Taskade MCP server: projects, tasks, AI agents, automations and Taskade Genesis apps, on every Taskade plan.",
   "logo": "assets/logo.png",
   "suggestedPrompts": [
