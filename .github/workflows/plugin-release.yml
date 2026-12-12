@@ -1,0 +1,102 @@
+name: Plugin release
+
+# Creates the GitHub release `taskade--v<version>` for the plugin version in the
+# root plugin.json, on the pushed commit, and marks it as the latest release.
+#
+# Why: `gemini extensions install https://github.com/taskade/mcp` and
+# `qwen extensions install taskade/mcp` without `--ref` install the files of the
+# latest GitHub release of this repository. Without this workflow, the latest
+# release can be an npm package release that holds an older plugin.
+#
+# The job uses GITHUB_TOKEN. A tag or a release that GITHUB_TOKEN creates starts
+# no other workflow. publish-mcp-registry.yml starts only on `@taskade/mcp-server@*`
+# tags, and release.yml starts only on a push to the main branch.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - plugin.json
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: plugin-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Create the plugin release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The only value that this workflow reads from the repository. It must match
+      # MAJOR.MINOR.PATCH before a later step uses it.
+      - name: Read the plugin version
+        id: version
+        run: |
+          set -euo pipefail
+          version="$(jq -r '.version | strings' plugin.json)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error file=plugin.json::The version in plugin.json is not in the form MAJOR.MINOR.PATCH."
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Check for the release and the tag
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: taskade--v${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          errors="${RUNNER_TEMP}/release-check.txt"
+          if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" --silent 2> "$errors"; then
+            echo "The release ${TAG} exists. Nothing to do."
+            echo "create=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! grep -q "HTTP 404" "$errors"; then
+            cat "$errors" >&2
+            exit 1
+          fi
+          # A tag with no release can point to another commit. Stop, so that the
+          # release never lands on a commit that this run did not read.
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --silent 2> /dev/null; then
+            echo "::error::The tag ${TAG} exists, but it has no release. Create the release by hand, or delete the tag."
+            exit 1
+          fi
+          echo "create=true" >> "$GITHUB_OUTPUT"
+
+      - name: Create the release
+        if: steps.check.outputs.create == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="taskade--v${VERSION}"
+          notes="${RUNNER_TEMP}/release-notes.md"
+          {
+            echo "Taskade plugin ${VERSION}, from [taskade/skills](https://github.com/taskade/skills/releases/tag/${tag})."
+            echo
+            echo '```sh'
+            echo 'gemini extensions install https://github.com/taskade/mcp'
+            echo 'qwen extensions install taskade/mcp:taskade'
+            echo '```'
+          } > "$notes"
+          gh release create "$tag" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Taskade plugin ${VERSION}" \
+            --notes-file "$notes" \
+            --latest
