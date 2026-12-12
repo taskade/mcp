@@ -175,7 +175,7 @@ This repository holds:
 - [What you can do](#what-you-can-do)
 - [Hosted server or local package](#hosted-server-or-local-package)
 - [Agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-grok-build-formerly-cursor)
-- [Taskade MCP server: quick start](#taskade-mcp-server-quick-start) (Claude, Claude Code, Codex, ChatGPT, Grok Build (formerly Cursor), VS Code, Windsurf, OpenCode, other clients)
+- [Taskade MCP server: quick start](#taskade-mcp-server-quick-start) (Claude, Claude Code, Codex, ChatGPT, Grok Build (formerly Cursor), VS Code, Windsurf, Devin CLI, OpenCode, Amp, goose, Kiro, LM Studio, Warp, Zed, other clients)
 - [Hosted tools](#hosted-tools)
 - [Example prompts](#example-prompts)
 - [FAQ](#faq)
@@ -215,10 +215,14 @@ Set up Taskade for me. Read and follow https://www.taskade.com/SKILL.md
 | Claude Code | `claude plugin marketplace add taskade/mcp`, then `claude plugin install taskade@taskade`. Run `/mcp`, select **taskade** and sign in. |
 | Codex | `codex plugin marketplace add taskade/mcp`, then `codex plugin add taskade@taskade` |
 | GitHub Copilot CLI | `copilot plugin install taskade/mcp` |
-| Gemini CLI | `gemini extensions install https://github.com/taskade/mcp` |
+| Gemini CLI | `gemini extensions install https://github.com/taskade/mcp --ref main` |
+| Qwen Code | `qwen extensions install taskade/mcp:taskade --ref main`. Run `/mcp` to sign in. |
+| Devin | `devin plugins install taskade/mcp`. Sign in to Devin first with `devin auth login`. The plugin works in Devin CLI and Devin Desktop. Devin asks you to sign in to Taskade when it first uses the server. |
 | VS Code | See below |
 | Grok Build (formerly Cursor) | See below |
 | Any other agent | `npx skills add taskade/skills` installs the skills from their home. It installs the skills only. Use one source, because the copy in this repository has the same skill names. Then add the hosted server `https://www.taskade.com/mcp` to the agent and sign in (see the [quick start](#taskade-mcp-server-quick-start)). |
+
+**Gemini CLI and Qwen Code:** `--ref main` installs the current files of this repository. Without it, both tools install the files of the newest GitHub release of this repository, and those files can be older.
 
 **VS Code:** turn on the `chat.plugins.enabled` setting. Then run **Chat: Install Plugin From Source** from the Command Palette and enter `https://github.com/taskade/mcp`.
 
@@ -374,6 +378,14 @@ If Devin Desktop does not open a sign-in page, add the `headers` block from the 
 
 An older Windsurf install reads `~/.codeium/windsurf/mcp_config.json`, and its field for the server address is `serverUrl`, not `url`.
 
+### Devin CLI
+
+```bash
+devin mcp add -s user taskade https://www.taskade.com/mcp
+```
+
+Open the link that the command prints, sign in to Taskade, and allow access. `-s user` adds the server for all your projects, in `~/.config/devin/mcp_config.json`. To sign in again, run `devin mcp login taskade`. To add the Taskade skills too, install the [agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-grok-build-formerly-cursor).
+
 ### OpenCode
 
 Add this to `opencode.json` at the root of your project (one project) or to `~/.config/opencode/opencode.json` (all projects). OpenCode 1 and OpenCode 2 both read this form:
@@ -390,6 +402,98 @@ Add this to `opencode.json` at the root of your project (one project) or to `~/.
 ```
 
 Run `opencode mcp auth taskade`. It opens Taskade in your browser. Sign in and allow access.
+
+### Amp
+
+```bash
+amp mcp add taskade https://www.taskade.com/mcp
+```
+
+The command adds the server to `~/.config/amp/settings.json`. When you start Amp, it opens the Taskade sign-in page in your browser. Sign in and allow access.
+
+### goose
+
+Run `goose configure`, select **Add Extension**, then **Remote Extension (Streamable HTTP)**, and enter `https://www.taskade.com/mcp`. Or add this to `~/.config/goose/config.yaml`:
+
+```yaml
+extensions:
+  taskade:
+    name: Taskade
+    type: streamable_http
+    uri: https://www.taskade.com/mcp
+    enabled: true
+    timeout: 300
+```
+
+goose registers itself with Taskade for the OAuth sign-in, so you set no client ID.
+
+### Kiro
+
+[![Add to Kiro](https://kiro.dev/images/add-to-kiro.svg)](https://kiro.dev/launch/mcp/add?name=taskade&config=%7B%22url%22%3A%22https%3A%2F%2Fwww.taskade.com%2Fmcp%22%7D)
+
+Or add this to `~/.kiro/settings/mcp.json` (all workspaces) or `.kiro/settings/mcp.json` (one workspace):
+
+```json
+{
+  "mcpServers": {
+    "taskade": {
+      "url": "https://www.taskade.com/mcp"
+    }
+  }
+}
+```
+
+When Kiro connects, it opens the Taskade sign-in page. Sign in and allow access. The sign-in works in the Kiro IDE and the Kiro CLI.
+
+### LM Studio
+
+[![Add to LM Studio](https://files.lmstudio.ai/deeplink/mcp-install-dark.svg)](https://lmstudio.ai/install-mcp?name=taskade&config=eyJ1cmwiOiJodHRwczovL3d3dy50YXNrYWRlLmNvbS9tY3AifQ%3D%3D)
+
+Or open the **Program** tab in the right sidebar, click **Install** > **Edit mcp.json**, and add the `taskade` entry inside `mcpServers`:
+
+```json
+{
+  "mcpServers": {
+    "taskade": {
+      "url": "https://www.taskade.com/mcp"
+    }
+  }
+}
+```
+
+LM Studio opens the Taskade sign-in page in your browser. Sign in and allow access.
+
+### Warp
+
+In Warp, open **Settings** > **Agents** > **MCP servers**, click **+ Add**, and paste this:
+
+```json
+{
+  "mcpServers": {
+    "taskade": {
+      "url": "https://www.taskade.com/mcp"
+    }
+  }
+}
+```
+
+When the server starts, Warp opens the Taskade sign-in page in your browser. Sign in and allow access.
+
+### Zed
+
+In Zed, open **Settings** > **AI** > **MCP Servers**, click **Add Server**, then **Add Remote Server**. Or add this to your Zed settings file:
+
+```json
+{
+  "context_servers": {
+    "taskade": {
+      "url": "https://www.taskade.com/mcp"
+    }
+  }
+}
+```
+
+With no `Authorization` header, Zed asks you to sign in with OAuth. Sign in to Taskade and allow access.
 
 ### Other clients and servers (API token)
 
@@ -527,7 +631,7 @@ The Taskade MCP server is the official server that lets an AI client work in you
 
 ### Which AI clients work with it?
 
-Any client that connects to a remote MCP server over Streamable HTTP works, if it can sign in with OAuth or send a personal access token. This README has the setup for Claude (desktop and web), Claude Code, Codex, ChatGPT, Grok Build (formerly Cursor), VS Code and Windsurf. The [agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-grok-build-formerly-cursor) also installs in GitHub Copilot CLI and Gemini CLI. A client that runs only local stdio servers can use the [`mcp-remote` bridge](#other-clients-and-servers-api-token) or the [local package](#local-package-stdio).
+Any client that connects to a remote MCP server over Streamable HTTP works, if it can sign in with OAuth or send a personal access token. This README has the setup for Claude (desktop and web), Claude Code, Codex, ChatGPT, Grok Build (formerly Cursor), VS Code, Windsurf, Devin CLI, OpenCode, Amp, goose, Kiro, LM Studio, Warp and Zed. The [agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-grok-build-formerly-cursor) also installs in GitHub Copilot CLI, Gemini CLI, Qwen Code and Devin. A client that runs only local stdio servers can use the [`mcp-remote` bridge](#other-clients-and-servers-api-token) or the [local package](#local-package-stdio).
 
 ### Do I need a paid plan?
 
