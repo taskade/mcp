@@ -231,6 +231,7 @@ describe('the stdio proxy to the hosted server', () => {
     expect(proxy.getInstructions()).toBe(`${MOCK_INSTRUCTIONS}\n\n${LEGACY_NOTE}`);
     expect(LEGACY_NOTE).toContain('--legacy');
     expect(LEGACY_NOTE).toContain('any plan');
+    expect(LEGACY_NOTE).toContain('same daily limit');
     expect(proxy.getServerCapabilities()).toEqual(direct.getServerCapabilities());
     expect(proxy.getServerCapabilities()).toEqual({
       tools: { listChanged: true },

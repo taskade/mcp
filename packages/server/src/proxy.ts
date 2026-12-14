@@ -31,7 +31,8 @@ export function isLegacyMode(argv: string[], env: NodeJS.ProcessEnv): boolean {
 // the model reads it after the instructions of the hosted server.
 export const LEGACY_NOTE =
   'The local package @taskade/mcp-server can also start with --legacy. ' +
-  'That mode serves the tools of version 0.2, which work with a Taskade API key on any plan.';
+  'That mode serves the tools of version 0.2, which work with a Taskade API key on any plan. ' +
+  'On a Free workspace, their calls count in the same daily limit of calls as the hosted server.';
 
 const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
 
