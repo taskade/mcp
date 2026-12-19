@@ -2,11 +2,13 @@
 
 # Taskade MCP Server and Agent Plugin for Taskade Genesis
 
-**Run your [Taskade](https://www.taskade.com/?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) workspace from Claude, ChatGPT, Codex, Cursor or VS Code: plan a project, update tasks, ask an AI agent, create or run an automation, copy an App Kit, and edit a [Taskade Genesis](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) app or ask Taskade EVE to build one.**
+**Run your [Taskade](https://www.taskade.com/?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) workspace from Claude, ChatGPT, Codex, Grok Build (formerly Cursor) or VS Code: plan a project, update tasks, ask an AI agent, create or run an automation, copy an App Kit, and edit a [Taskade Genesis](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) app or ask Taskade EVE to build one.**
 
 This is the official Taskade MCP server and agent plugin. [Taskade Genesis](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) builds apps with AI agents, automations and a workspace as the data layer. Taskade EVE is the builder inside Taskade. Connect your AI client here, and it can send a build to Taskade EVE, copy an App Kit, and work on the projects, agents and automations behind your apps.
 
 The hosted server works on every Taskade plan, Free included. Each plan sets a daily number of MCP calls for each person. [Compare plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Create a Taskade account](https://www.taskade.com/signup?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp)
+
+The home of the Taskade agent skills is [taskade/skills](https://github.com/taskade/skills). Install them with `npx skills add taskade/skills`.
 
 **One step.** Paste this to your agent:
 
@@ -61,11 +63,11 @@ codex mcp add taskade --url https://www.taskade.com/mcp
 codex mcp login taskade
 ```
 
-**Cursor**
+**Grok Build (formerly Cursor)**
 
 [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=taskade&config=eyJ1cmwiOiJodHRwczovL3d3dy50YXNrYWRlLmNvbS9tY3AifQ%3D%3D)
 
-Or add this to `~/.cursor/mcp.json`, then sign in from the MCP settings of Cursor:
+Or add this to `~/.cursor/mcp.json`, then sign in from the MCP settings of Grok Build:
 
 ```json
 {
@@ -155,7 +157,7 @@ Taskade runs the hosted server. This repository does not build it. Most people n
 | **Sign-in** | OAuth in your browser. A client with no OAuth sends a personal access token in the `Authorization: Bearer` header. | A personal access token in the `TASKADE_API_KEY` environment variable |
 | **Install** | None | Node.js 18 or later. Your client starts the server on your computer over stdio. |
 | **What it can do** | Read and change projects, tasks, custom fields and AI agents. Prompt an agent, attach knowledge to it, and turn on public access for it. Edit the source of a Taskade Genesis app, and read who can use it. Ask Taskade EVE to build or change an app: you click Run in the open Taskade tab, and the build uses AI credits. Create an automation, which starts Off, and add a step at its end. Run an automation that starts "When asked", and read its runs. Turn an automation on or off, and change the fields of its steps. Find and copy an App Kit, and publish a new version of your own App Kit. | By default, the same as the hosted server: the package forwards each request to `https://www.taskade.com/mcp`. With `--legacy`, the tools of version 0.2: read and change projects, tasks, custom fields, AI agents and media through REST API v1, generate an agent from a prompt, turn on public agent access, delete media, prompt an agent, and manage the legacy webhook subscriptions. |
-| **Plan** | Every Taskade plan, Free included, with a daily number of MCP calls for each person. | By default, every Taskade plan, as the hosted server. With `--legacy`, any plan. Each legacy tool keeps the access rules of the API call that it makes. |
+| **Plan** | Every Taskade plan, Free included, with a daily number of MCP calls for each person. | By default, every Taskade plan, as the hosted server. With `--legacy`, any plan. On a Free workspace, the legacy calls count in the same daily limit of calls. Each legacy tool keeps the access rules of the API call that it makes. |
 | **Use it when** | Your client connects to remote servers. This is the case for most clients. | Your client runs only local stdio servers, or you need a REST API v1 operation of legacy mode. |
 | **Tool reference** | [Hosted tools](#hosted-tools) | [Hosted tools](#hosted-tools). With `--legacy`: [Local package tools](#local-package-tools) |
 
@@ -163,7 +165,7 @@ To call another MCP server from Taskade, use the [MCP Client connector](https://
 
 This repository holds:
 
-- The Taskade [agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-cursor) and its skills, a generated copy of [taskade/skills](https://github.com/taskade/skills).
+- The Taskade [agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-grok-build-formerly-cursor) and its skills, a generated copy of [taskade/skills](https://github.com/taskade/skills).
 - [MCP Server](https://github.com/taskade/mcp/tree/main/packages/server) (`@taskade/mcp-server`): the local package.
 - [OpenAPI Codegen](https://github.com/taskade/mcp/tree/main/packages/openapi-codegen) (`@taskade/mcp-openapi-codegen`): generate MCP tools from any OpenAPI spec, not only Taskade.
 
@@ -172,8 +174,8 @@ This repository holds:
 - [Connect in one step](#connect-in-one-step)
 - [What you can do](#what-you-can-do)
 - [Hosted server or local package](#hosted-server-or-local-package)
-- [Agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-cursor)
-- [Taskade MCP server: quick start](#taskade-mcp-server-quick-start) (Claude, Claude Code, Codex, ChatGPT, Cursor, VS Code, Windsurf, other clients)
+- [Agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-grok-build-formerly-cursor)
+- [Taskade MCP server: quick start](#taskade-mcp-server-quick-start) (Claude, Claude Code, Codex, ChatGPT, Grok Build (formerly Cursor), VS Code, Windsurf, Devin CLI, OpenCode, Amp, goose, Kiro, LM Studio, Warp, Zed, other clients)
 - [Hosted tools](#hosted-tools)
 - [Example prompts](#example-prompts)
 - [FAQ](#faq)
@@ -192,7 +194,9 @@ This repository holds:
 
 ---
 
-## Agent plugin for Claude Code, Codex, Copilot, Gemini CLI and Cursor
+<a id="agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-cursor"></a>
+
+## Agent plugin for Claude Code, Codex, Copilot, Gemini CLI and Grok Build (formerly Cursor)
 
 The `taskade` plugin connects your AI tool to your Taskade workspace through the hosted server, and adds skills: a front door (`taskade`) and one skill for each job. The skills tell the agent which tools to call, in which order, and what to check before it reports back. The home of the skills is [taskade/skills](https://github.com/taskade/skills). It lists each skill, and it takes issues and pull requests for the skills. The [`skills/`](skills) folder of this repository holds a generated copy of each release.
 
@@ -211,14 +215,18 @@ Set up Taskade for me. Read and follow https://www.taskade.com/SKILL.md
 | Claude Code | `claude plugin marketplace add taskade/mcp`, then `claude plugin install taskade@taskade`. Run `/mcp`, select **taskade** and sign in. |
 | Codex | `codex plugin marketplace add taskade/mcp`, then `codex plugin add taskade@taskade` |
 | GitHub Copilot CLI | `copilot plugin install taskade/mcp` |
-| Gemini CLI | `gemini extensions install https://github.com/taskade/mcp` |
+| Gemini CLI | `gemini extensions install https://github.com/taskade/mcp --ref main` |
+| Qwen Code | `qwen extensions install taskade/mcp:taskade --ref main`. Run `/mcp` to sign in. |
+| Devin | `devin plugins install taskade/mcp`. Sign in to Devin first with `devin auth login`. The plugin works in Devin CLI and Devin Desktop. Devin asks you to sign in to Taskade when it first uses the server. |
 | VS Code | See below |
-| Cursor | See below |
+| Grok Build (formerly Cursor) | See below |
 | Any other agent | `npx skills add taskade/skills` installs the skills from their home. It installs the skills only. Use one source, because the copy in this repository has the same skill names. Then add the hosted server `https://www.taskade.com/mcp` to the agent and sign in (see the [quick start](#taskade-mcp-server-quick-start)). |
+
+**Gemini CLI and Qwen Code:** `--ref main` installs the current files of this repository. Without it, both tools install the files of the newest GitHub release of this repository, and those files can be older.
 
 **VS Code:** turn on the `chat.plugins.enabled` setting. Then run **Chat: Install Plugin From Source** from the Command Palette and enter `https://github.com/taskade/mcp`.
 
-**Cursor:** the Cursor plugin `taskade` (`.cursor-plugin/`) in this repository adds the same hosted server and skills.
+**Grok Build (formerly Cursor):** the Cursor plugin `taskade` (`.cursor-plugin/`) in this repository adds the same hosted server and skills.
 
 **Claude directory:** the directory listing reads the plugin from `plugins/taskade/`. The other hosts read the root files. The sync of each release of [taskade/skills](https://github.com/taskade/skills) writes `skills/` and `plugins/taskade/skills/` with the same files.
 
@@ -235,7 +243,7 @@ MCP-powered Taskade agent running inside Claude Desktop by Anthropic:
 | Build Agents via MCP | Run Automations | Manage Projects |
 |:---:|:---:|:---:|
 | <img src="https://raw.githubusercontent.com/taskade/taskade/main/media/agents/agent-generator.gif" width="280" alt="Create AI agents from your IDE via Taskade MCP"> | <img src="https://raw.githubusercontent.com/taskade/taskade/main/media/automations/automation-flows.gif" width="280" alt="Run Taskade automations via Taskade MCP"> | <img src="https://raw.githubusercontent.com/taskade/taskade/main/media/genesis/create-app.gif" width="280" alt="Manage projects and apps via Taskade MCP"> |
-| Create, train, deploy AI agents from Claude/Cursor | List automations, run one, and read its runs | Full workspace management from your AI assistant *(every plan, Free included)* |
+| Create, train, deploy AI agents from Claude or Grok Build | List automations, run one, and read its runs | Full workspace management from your AI assistant *(every plan, Free included)* |
 
 ---
 
@@ -286,7 +294,7 @@ In Claude Code, type `/mcp`, select the Taskade server, and sign in. To share th
 }
 ```
 
-To add the server and the Taskade skills together, install the [agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-cursor).
+To add the server and the Taskade skills together, install the [agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-grok-build-formerly-cursor).
 
 ### Codex
 
@@ -299,15 +307,20 @@ The login command opens Taskade in your browser. Sign in and allow access.
 
 ### ChatGPT
 
-ChatGPT connects to a remote MCP server as a custom connector in developer mode. It uses OAuth only.
+ChatGPT on the web adds the hosted server as a custom MCP server. It uses OAuth only. You do not need developer mode.
 
-1. In ChatGPT settings, turn on developer mode for apps and connectors.
-2. Create a connector. Type `Taskade` as the name and `https://www.taskade.com/mcp` as the server URL.
-3. Select OAuth as the authentication. Sign in to Taskade and allow access.
+1. In ChatGPT, open **Plugins**.
+2. Select the plus button, then select **Add custom MCP server**.
+3. Type `Taskade` as the name and `https://www.taskade.com/mcp` as the server URL.
+4. Select OAuth as the authentication.
+5. Read the risk warning, select **I understand and want to continue**, then select **Create as a plugin**.
+6. Sign in to Taskade when ChatGPT asks, and allow access.
 
-Developer mode is available only on some ChatGPT plans, and its labels change often.
+Custom MCP servers are available on ChatGPT Business and Enterprise/Edu, on the web, and a workspace admin controls who can add one. The labels change often. The reference is the OpenAI help page [Connecting custom MCP servers in ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
 
-### Cursor
+<a id="cursor"></a>
+
+### Grok Build (formerly Cursor)
 
 Select **Add to Cursor** in [Connect in one step](#connect-in-one-step), or add this to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one project):
 
@@ -322,7 +335,7 @@ Select **Add to Cursor** in [Connect in one step](#connect-in-one-step), or add 
 }
 ```
 
-Save the file. Open the MCP settings of Cursor, find **taskade**, and sign in when Cursor asks.
+Save the file. Open the MCP settings of Grok Build, find **taskade**, and sign in when Grok Build asks.
 
 ### VS Code
 
@@ -364,6 +377,123 @@ Windsurf is now Devin Desktop. Add this to `~/.config/devin/mcp_config.json` (`%
 If Devin Desktop does not open a sign-in page, add the `headers` block from the next section.
 
 An older Windsurf install reads `~/.codeium/windsurf/mcp_config.json`, and its field for the server address is `serverUrl`, not `url`.
+
+### Devin CLI
+
+```bash
+devin mcp add -s user taskade https://www.taskade.com/mcp
+```
+
+Open the link that the command prints, sign in to Taskade, and allow access. `-s user` adds the server for all your projects, in `~/.config/devin/mcp_config.json`. To sign in again, run `devin mcp login taskade`. To add the Taskade skills too, install the [agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-grok-build-formerly-cursor).
+
+### OpenCode
+
+Add this to `opencode.json` at the root of your project (one project) or to `~/.config/opencode/opencode.json` (all projects). OpenCode 1 and OpenCode 2 both read this form:
+
+```json
+{
+  "mcp": {
+    "taskade": {
+      "type": "remote",
+      "url": "https://www.taskade.com/mcp"
+    }
+  }
+}
+```
+
+Run `opencode mcp auth taskade`. It opens Taskade in your browser. Sign in and allow access.
+
+### Amp
+
+```bash
+amp mcp add taskade https://www.taskade.com/mcp
+```
+
+The command adds the server to `~/.config/amp/settings.json`. When you start Amp, it opens the Taskade sign-in page in your browser. Sign in and allow access.
+
+### goose
+
+Run `goose configure`, select **Add Extension**, then **Remote Extension (Streamable HTTP)**, and enter `https://www.taskade.com/mcp`. Or add this to `~/.config/goose/config.yaml`:
+
+```yaml
+extensions:
+  taskade:
+    name: Taskade
+    type: streamable_http
+    uri: https://www.taskade.com/mcp
+    enabled: true
+    timeout: 300
+```
+
+goose registers itself with Taskade for the OAuth sign-in, so you set no client ID.
+
+### Kiro
+
+[![Add to Kiro](https://kiro.dev/images/add-to-kiro.svg)](https://kiro.dev/launch/mcp/add?name=taskade&config=%7B%22url%22%3A%22https%3A%2F%2Fwww.taskade.com%2Fmcp%22%7D)
+
+Or add this to `~/.kiro/settings/mcp.json` (all workspaces) or `.kiro/settings/mcp.json` (one workspace):
+
+```json
+{
+  "mcpServers": {
+    "taskade": {
+      "url": "https://www.taskade.com/mcp"
+    }
+  }
+}
+```
+
+When Kiro connects, it opens the Taskade sign-in page. Sign in and allow access. The sign-in works in the Kiro IDE and the Kiro CLI.
+
+### LM Studio
+
+[![Add to LM Studio](https://files.lmstudio.ai/deeplink/mcp-install-dark.svg)](https://lmstudio.ai/install-mcp?name=taskade&config=eyJ1cmwiOiJodHRwczovL3d3dy50YXNrYWRlLmNvbS9tY3AifQ%3D%3D)
+
+Or open the **Program** tab in the right sidebar, click **Install** > **Edit mcp.json**, and add the `taskade` entry inside `mcpServers`:
+
+```json
+{
+  "mcpServers": {
+    "taskade": {
+      "url": "https://www.taskade.com/mcp"
+    }
+  }
+}
+```
+
+LM Studio opens the Taskade sign-in page in your browser. Sign in and allow access.
+
+### Warp
+
+In Warp, open **Settings** > **Agents** > **MCP servers**, click **+ Add**, and paste this:
+
+```json
+{
+  "mcpServers": {
+    "taskade": {
+      "url": "https://www.taskade.com/mcp"
+    }
+  }
+}
+```
+
+When the server starts, Warp opens the Taskade sign-in page in your browser. Sign in and allow access.
+
+### Zed
+
+In Zed, open **Settings** > **AI** > **MCP Servers**, click **Add Server**, then **Add Remote Server**. Or add this to your Zed settings file:
+
+```json
+{
+  "context_servers": {
+    "taskade": {
+      "url": "https://www.taskade.com/mcp"
+    }
+  }
+}
+```
+
+With no `Authorization` header, Zed asks you to sign in with OAuth. Sign in to Taskade and allow access.
 
 ### Other clients and servers (API token)
 
@@ -501,7 +631,7 @@ The Taskade MCP server is the official server that lets an AI client work in you
 
 ### Which AI clients work with it?
 
-Any client that connects to a remote MCP server over Streamable HTTP works, if it can sign in with OAuth or send a personal access token. This README has the setup for Claude (desktop and web), Claude Code, Codex, ChatGPT, Cursor, VS Code and Windsurf. The [agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-cursor) also installs in GitHub Copilot CLI and Gemini CLI. A client that runs only local stdio servers can use the [`mcp-remote` bridge](#other-clients-and-servers-api-token) or the [local package](#local-package-stdio).
+Any client that connects to a remote MCP server over Streamable HTTP works, if it can sign in with OAuth or send a personal access token. This README has the setup for Claude (desktop and web), Claude Code, Codex, ChatGPT, Grok Build (formerly Cursor), VS Code, Windsurf, Devin CLI, OpenCode, Amp, goose, Kiro, LM Studio, Warp and Zed. The [agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-grok-build-formerly-cursor) also installs in GitHub Copilot CLI, Gemini CLI, Qwen Code and Devin. A client that runs only local stdio servers can use the [`mcp-remote` bridge](#other-clients-and-servers-api-token) or the [local package](#local-package-stdio).
 
 ### Do I need a paid plan?
 
@@ -566,11 +696,11 @@ Clients (read only):
 | `401` with `{"error":"Unauthorized"}` before you sign in | This is normal. Without a token, the server answers `401` with a `WWW-Authenticate` header that names its sign-in metadata. Your client reads it and opens the Taskade sign-in. | Finish the sign-in. If no sign-in page opens, update the client, or send a personal access token (see [other clients](#other-clients-and-servers-api-token)). |
 | `401` with `{"error":"Unauthorized"}` from a client that sends a token | The server found no token. It reads a token only from the `Authorization` header, in the form `Bearer <token>`. It ignores a token in another header, a token without `Bearer`, and a token in the URL. | Send `Authorization: Bearer <token>`. |
 | `401` with `{"error":"Invalid or expired token"}` | The server read the token and refused it. The token is wrong or revoked. | Create a new token in [Settings > API](https://www.taskade.com/settings/api), and update the header. |
-| `list_spaces` returns no workspaces, or `MCP access is not available on this workspace's current plan.` | The list comes in pages, and one page can be empty while more pages remain. A workspace whose plan does not include MCP access does not show in `list_spaces`. | Page until `hasNextPage` is `false`. If the last page has `hiddenForPlan`, follow its `hint`, which links [the plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp). With the local package, you can also start it with `--legacy`. The tools of version 0.2 work with an API key on any plan. |
+| `list_spaces` returns no workspaces, or `MCP access is not available on this workspace's current plan.` | The list comes in pages, and one page can be empty while more pages remain. A workspace whose plan does not include MCP access does not show in `list_spaces`. | Page until `hasNextPage` is `false`. If the last page has `hiddenForPlan`, follow its `hint`, which links [the plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp). With the local package, you can also start it with `--legacy`. The tools of version 0.2 work with an API key on any plan. On a Free workspace, they count in the same daily limit of calls. |
 | A write tool is refused with the code `mcp_daily_limit` | Each person has a daily number of MCP calls on the plan of the workspace: Free 100, Starter 1,000, Pro 2,000, Business 5,000, Max and Enterprise 10,000. At the limit, the write tools stop. The read tools go on until twice the limit. `list_spaces` and `learn_taskade` do not count. | Wait for the reset at midnight in the time zone of your Taskade account, or upgrade the workspace on [the plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp). |
 | `MCP on a Free workspace needs a verified email address.` (code `email_unverified`) | On a Free workspace, the account needs a verified email address. | Open the link in the email from Taskade, or send a new link from Settings in Taskade. Then try again. |
 | The client runs only local stdio servers | The hosted server uses Streamable HTTP. | Connect through the [`mcp-remote` bridge](#other-clients-and-servers-api-token), or use the [local package](#local-package-stdio). |
-| The agent does not see the Taskade tools after an install | The client has not loaded the new server, or the sign-in is not done. | Restart the client, or open its MCP list: `/mcp` in Claude Code, the MCP settings in Cursor, or start the server from `mcp.json` in VS Code. Then sign in. `npx @taskade/cli doctor` shows which clients have a `taskade` entry. |
+| The agent does not see the Taskade tools after an install | The client has not loaded the new server, or the sign-in is not done. | Restart the client, or open its MCP list: `/mcp` in Claude Code, the MCP settings in Grok Build (formerly Cursor), or start the server from `mcp.json` in VS Code. Then sign in. `npx @taskade/cli doctor` shows which clients have a `taskade` entry. |
 | `Access denied: you are not a member of this space.` | Your account is not a member of the workspace. | Make sure that the workspace ID is correct, or ask for an invitation. |
 | A tool returns "permission denied" | Your role in that workspace or project does not allow the action. | Ask a workspace owner for access. |
 | The OAuth sign-in starts again and again | The browser is signed in to another Taskade account, or the stored credential is old. | Sign in to the right Taskade account in your browser. Remove the Taskade server from the client, then add it again. |
@@ -613,7 +743,7 @@ The package has two modes:
 | Mode | Start | What it serves | Plan |
 |---|---|---|---|
 | Default | `npx -y @taskade/mcp-server` | The [hosted tools](#hosted-tools). The package connects to `https://www.taskade.com/mcp` with your token as a Bearer token, and forwards each request. Tool names, schemas, results and errors are the ones of the hosted server. | Every Taskade plan, Free included, as the hosted server. |
-| Legacy | `npx -y @taskade/mcp-server --legacy`, or `TASKADE_MCP_LEGACY=1` | The [local package tools](#local-package-tools) of version 0.2, which call REST API v1 and v2. | Any plan |
+| Legacy | `npx -y @taskade/mcp-server --legacy`, or `TASKADE_MCP_LEGACY=1` | The [local package tools](#local-package-tools) of version 0.2, which call REST API v1 and v2. | Any plan. On a Free workspace, the same daily limit of calls as the hosted server. |
 
 Use legacy mode when you need a REST API v1 operation that the hosted server does not expose. Examples are generate an agent from a prompt, delete media, and the legacy webhook subscription tools (`subscribeWebhook`, `unsubscribeWebhook`). Legacy mode stays for one major version. Then it goes away.
 
@@ -686,7 +816,9 @@ Add the server to the Claude Desktop config file, then restart Claude Desktop.
 claude mcp add --transport stdio taskade --env TASKADE_API_KEY=your-api-key-here -- npx -y @taskade/mcp-server
 ```
 
-### 4. Cursor
+<a id="4-cursor"></a>
+
+### 4. Grok Build (formerly Cursor)
 
 Add this to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one project):
 
@@ -902,7 +1034,7 @@ Taskade MCP gives your AI assistant **access to your workspace**: projects, task
 │                HOW TASKADE MCP WORKS                     │
 └──────────────────────────────────────────────────────────┘
 
-  You (in Claude/Cursor/Windsurf):
+  You (in Claude, Grok Build or Windsurf):
   "Create a support agent trained on our docs project"
                          ↓
   ┌──────────────────────────────────┐

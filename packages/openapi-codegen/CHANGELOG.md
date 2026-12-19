@@ -1,5 +1,17 @@
 # @taskade/mcp-openapi-codegen
 
+## 0.0.12
+
+### Patch Changes
+
+- [#224](https://github.com/taskade/mcp/pull/224) [`0177f30`](https://github.com/taskade/mcp/commit/0177f30f9b22bfcc7593f79ee9a241f9cd4259dd) Thanks [@ZackaryLoevseth](https://github.com/ZackaryLoevseth)! - Reject a path parameter whose value is exactly `.` or `..`. `encodeURIComponent` leaves these two values as they are, and a URL parser reads them as dot segments, so the request could go to a path other than the operation's. `prepareToolCallOperation` now throws for such a value, and `executeToolCall` returns a failed tool result and sends no request. Other values that contain dots, such as `...` or `.env`, do not change. Run the codegen again to update a generated tools file.
+
+## 0.0.11
+
+### Patch Changes
+
+- [#211](https://github.com/taskade/mcp/pull/211) [`4cff637`](https://github.com/taskade/mcp/commit/4cff6377855022fb1e8c0205b93ccf94f7bff69c) Thanks [@johnxie](https://github.com/johnxie)! - Publish the npm package text of #207. The package has a description and keywords. Version 0.0.10 had neither, so npm showed the first line of the README. `repository.directory` makes the npm page link to `packages/openapi-codegen`. The code does not change: the files in `dist/` and `src/runtime.ts` are the same as in 0.0.10.
+
 ## 0.0.10
 
 ### Patch Changes

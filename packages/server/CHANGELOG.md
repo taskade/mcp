@@ -1,5 +1,19 @@
 # @taskade/mcp-server
 
+## 1.0.4
+
+### Patch Changes
+
+- [#218](https://github.com/taskade/mcp/pull/218) [`b00b17f`](https://github.com/taskade/mcp/commit/b00b17f27f4d1ae4adb96de5a83b29457e167a81) Thanks [@deanzaka](https://github.com/deanzaka)! - Say that on a Free workspace the calls of legacy mode (`--legacy`) count in the same daily limit of calls as the hosted server. The Taskade public API counts a call with a personal access token on a Free workspace in that limit. The note that the server adds to the hosted instructions in legacy mode, and both READMEs, now say so. The tools do not change.
+
+- [#224](https://github.com/taskade/mcp/pull/224) [`0177f30`](https://github.com/taskade/mcp/commit/0177f30f9b22bfcc7593f79ee9a241f9cd4259dd) Thanks [@ZackaryLoevseth](https://github.com/ZackaryLoevseth)! - Reject a path parameter whose value is exactly `.` or `..`. `encodeURIComponent` leaves these two values as they are, and a URL parser reads them as dot segments, so the request could go to a path other than the operation's. `prepareToolCallOperation` now throws for such a value, and `executeToolCall` returns a failed tool result and sends no request. Other values that contain dots, such as `...` or `.env`, do not change. Run the codegen again to update a generated tools file.
+
+## 1.0.3
+
+### Patch Changes
+
+- [#211](https://github.com/taskade/mcp/pull/211) [`4cff637`](https://github.com/taskade/mcp/commit/4cff6377855022fb1e8c0205b93ccf94f7bff69c) Thanks [@johnxie](https://github.com/johnxie)! - Publish the npm package text of #207. The description has 250 characters, so npm shows all of it. The description of 1.0.2 had 308 characters, and npm cut it at 255. The package adds the keywords `codex`, `remote-mcp` and `grok-build`, and `repository.directory`, so the npm page links to `packages/server`. The README names Grok Build (formerly Cursor). The code does not change: `bin/cli.mjs` is the same as in 1.0.2.
+
 ## 1.0.2
 
 ### Patch Changes

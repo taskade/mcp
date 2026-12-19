@@ -511,7 +511,7 @@
       "title": "Write app file",
       "readOnly": false,
       "destructive": true,
-      "openWorld": false
+      "openWorld": true
     }
   ]
 }
