@@ -26,6 +26,32 @@ describe('prepareToolCallOperation', () => {
     expect(result.headers['Content-Type']).toBe('application/json');
   });
 
+  it.each(['.', '..'])('refuses a path parameter of exactly "%s"', (value) => {
+    expect(() =>
+      prepareToolCallOperation({
+        name: 'taskGet',
+        path: '/projects/{projectId}/tasks/{taskId}',
+        method: 'GET',
+        input: { projectId: value, taskId: 't1' },
+        pathParamKeys: ['projectId', 'taskId'],
+        queryParamKeys: [],
+      }),
+    ).toThrow(`Path parameter "projectId" cannot be "${value}"`);
+  });
+
+  it('keeps path parameters that only contain dots', () => {
+    const result = prepareToolCallOperation({
+      name: 'fileGet',
+      path: '/files/{a}/{b}/{c}/{d}',
+      method: 'GET',
+      input: { a: '...', b: '.env', c: 'v1..2', d: '%2e%2e' },
+      pathParamKeys: ['a', 'b', 'c', 'd'],
+      queryParamKeys: [],
+    });
+
+    expect(result.url).toBe('/files/.../.env/v1..2/%252e%252e');
+  });
+
   it('omits the body and content-type when there are no body params', () => {
     const result = prepareToolCallOperation({
       name: 'projectGet',
@@ -323,6 +349,43 @@ describe('OpenAPIToolRuntimeConfig.executeToolCall with the Response class of No
     const result = await config.executeToolCall(op);
     expect(result.isError).toBeFalsy();
     expect(result.content).toEqual([{ type: 'text', text: '{"id":"p1"}' }]);
+  });
+});
+
+describe('OpenAPIToolRuntimeConfig.executeToolCall with a dot segment path parameter', () => {
+  it.each(['.', '..'])('returns an error for "%s" and sends no request', async (value) => {
+    const seenUrls: Array<string | undefined> = [];
+
+    const server = createServer((req, res) => {
+      seenUrls.push(req.url);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{}');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+    try {
+      const { port } = server.address() as AddressInfo;
+      const config = new OpenAPIToolRuntimeConfig({ url: `http://127.0.0.1:${port}` });
+      const result = await config.executeToolCall({
+        name: 'taskGet',
+        path: '/projects/{projectId}/tasks/{taskId}',
+        method: 'GET',
+        input: { projectId: value, taskId: 't1' },
+        pathParamKeys: ['projectId', 'taskId'],
+        queryParamKeys: [],
+      });
+
+      expect(result.isError).toBe(true);
+      expect(result.content).toEqual([
+        {
+          type: 'text',
+          text: `Tool "taskGet" failed: Path parameter "projectId" cannot be "${value}"`,
+        },
+      ]);
+      expect(seenUrls).toEqual([]);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });
 

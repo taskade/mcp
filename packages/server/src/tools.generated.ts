@@ -87,10 +87,13 @@ export const prepareToolCallOperation = (
   let resolvedPath = operation.path;
 
   for (const paramKey of pathParamKeys) {
-    resolvedPath = resolvedPath.replace(
-      `{${paramKey}}`,
-      encodeURIComponent(pathParams[paramKey] ?? ''),
-    );
+    const value = encodeURIComponent(pathParams[paramKey] ?? '');
+    // encodeURIComponent leaves "." and ".." as they are, and a URL parser resolves them as
+    // dot segments, so the request would go to a different path than the operation's.
+    if (value === '.' || value === '..') {
+      throw new Error(`Path parameter "${paramKey}" cannot be "${value}"`);
+    }
+    resolvedPath = resolvedPath.replace(`{${paramKey}}`, value);
   }
 
   if (Object.keys(body).length > 0) {
@@ -187,9 +190,8 @@ export class OpenAPIToolRuntimeConfig {
   }
 
   async executeToolCall(operation: ToolCallOpenApiOperation): Promise<CallToolResult> {
-    const payload = prepareToolCallOperation(operation);
-
     try {
+      const payload = prepareToolCallOperation(operation);
       const response = await (this.config.executeToolCall?.(payload) ??
         this.defaultExecuteToolCall(payload));
       return await this.normaliseResponse(operation, response);
