@@ -1,12 +1,16 @@
-import { dereference } from '@readme/openapi-parser';
+import { dereference, parse } from '@readme/openapi-parser';
+import fs from 'fs';
+import os from 'os';
 import path from 'path';
 
-import { codegen, IsActionsEnabledOpt } from './codegen.js';
+import { codegen, IsActionsEnabledOpt, isValidIdentifier } from './codegen.js';
 import { parseOpenApi } from './parser.js';
 
 type OpenApiDocument = Parameters<typeof codegen>[0]['document'];
 
 export type AllowOperations = IsActionsEnabledOpt;
+
+export type RedirectPolicy = 'follow' | 'refuse' | 'same-host';
 
 export type GenerateMcpToolsOpts = {
   /** A file path, resolved against the working directory, or an http(s) URL. */
@@ -17,7 +21,33 @@ export type GenerateMcpToolsOpts = {
   allowOperations?: AllowOperations;
   /** Name of the generated setup function. Defaults to `registerTools`. */
   exportName?: string;
+  /** How a URL load handles HTTP redirects. Defaults to `'follow'`. */
+  redirects?: RedirectPolicy;
+  /** Maximum size in bytes for a spec loaded from a URL. Defaults to 10 MiB. */
+  maxBytes?: number;
+  /** Timeout in milliseconds for the whole download of a spec from a URL. Defaults to 5000. */
+  timeoutMs?: number;
 };
+
+const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
+const DEFAULT_TIMEOUT_MS = 5_000;
+const MAX_REDIRECTS = 5;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const PATH_ITEM_METHODS = [
+  'get',
+  'put',
+  'post',
+  'delete',
+  'options',
+  'head',
+  'patch',
+  'trace',
+] as const;
+
+class UrlPolicyError extends Error {}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value != null && !Array.isArray(value);
 
 // The URL without user name, password, query or fragment, which may hold a token.
 const safeUrl = (text: string) => {
@@ -29,27 +59,395 @@ const safeUrl = (text: string) => {
   }
 };
 
-const hasRef = (value: unknown, seen = new Set<object>()): boolean => {
-  if (typeof value !== 'object' || value == null || seen.has(value)) {
+/**
+ * Checks only the reference-bearing positions of OpenAPI 2.0 / 3.0 / 3.1 so that literal
+ * `$ref` keys inside examples, defaults, const/enum values, vendor extensions, or object
+ * property maps (`properties: { $ref: { type: 'string' } }`) are not mistaken for `$ref`s.
+ */
+const hasOpenApiRef = (document: unknown): boolean => {
+  if (!isRecord(document)) {
     return false;
   }
-  seen.add(value);
-  if (typeof (value as { $ref?: unknown }).$ref === 'string') {
+
+  const seen = new Set<object>();
+  const hasRefProp = (node: Record<string, unknown>): boolean =>
+    typeof node.$ref === 'string' && node.$ref !== '#' && !node.$ref.startsWith('#/');
+
+  const enter = (node: unknown): node is Record<string, unknown> => {
+    if (!isRecord(node) || seen.has(node)) {
+      return false;
+    }
+    seen.add(node);
+    return true;
+  };
+
+  const inSchema = (node: unknown): boolean => {
+    if (!enter(node)) {
+      return false;
+    }
+    if (hasRefProp(node)) {
+      return true;
+    }
+    for (const key of [
+      'not',
+      'additionalProperties',
+      'additionalItems',
+      'contains',
+      'propertyNames',
+      'unevaluatedItems',
+      'unevaluatedProperties',
+      'contentSchema',
+      'if',
+      'then',
+      'else',
+    ]) {
+      if (inSchema(node[key])) {
+        return true;
+      }
+    }
+    for (const key of ['items', 'allOf', 'anyOf', 'oneOf', 'prefixItems']) {
+      const value = node[key];
+      if (Array.isArray(value) ? value.some(inSchema) : inSchema(value)) {
+        return true;
+      }
+    }
+    for (const key of [
+      'properties',
+      'patternProperties',
+      'dependentSchemas',
+      '$defs',
+      'definitions',
+    ]) {
+      const map = node[key];
+      if (isRecord(map) && Object.values(map).some(inSchema)) {
+        return true;
+      }
+    }
+    if (
+      isRecord(node.dependencies) &&
+      Object.values(node.dependencies).some((dep) => !Array.isArray(dep) && inSchema(dep))
+    ) {
+      return true;
+    }
+    return false;
+  };
+
+  const inRefOnly = (node: unknown): boolean => isRecord(node) && hasRefProp(node);
+
+  const inMediaType = (node: unknown): boolean => {
+    if (!enter(node)) {
+      return false;
+    }
+    if (inSchema(node.schema)) {
+      return true;
+    }
+    if (isRecord(node.examples) && Object.values(node.examples).some(inRefOnly)) {
+      return true;
+    }
+    if (
+      isRecord(node.encoding) &&
+      Object.values(node.encoding).some(
+        (enc) =>
+          isRecord(enc) &&
+          isRecord(enc.headers) &&
+          Object.values(enc.headers).some(inParameterOrHeader),
+      )
+    ) {
+      return true;
+    }
+    return false;
+  };
+
+  function inParameterOrHeader(node: unknown): boolean {
+    if (!enter(node)) {
+      return false;
+    }
+    if (hasRefProp(node) || inSchema(node.schema) || inSchema(node.items)) {
+      return true;
+    }
+    if (isRecord(node.examples) && Object.values(node.examples).some(inRefOnly)) {
+      return true;
+    }
+    return isRecord(node.content) && Object.values(node.content).some(inMediaType);
+  }
+
+  const inRequestBody = (node: unknown): boolean => {
+    if (!enter(node)) {
+      return false;
+    }
+    return (
+      hasRefProp(node) || (isRecord(node.content) && Object.values(node.content).some(inMediaType))
+    );
+  };
+
+  const inResponse = (node: unknown): boolean => {
+    if (!enter(node)) {
+      return false;
+    }
+    if (hasRefProp(node) || inSchema(node.schema)) {
+      return true;
+    }
+    if (isRecord(node.headers) && Object.values(node.headers).some(inParameterOrHeader)) {
+      return true;
+    }
+    if (isRecord(node.content) && Object.values(node.content).some(inMediaType)) {
+      return true;
+    }
+    return isRecord(node.links) && Object.values(node.links).some(inRefOnly);
+  };
+
+  const inCallback = (node: unknown): boolean => {
+    if (!enter(node)) {
+      return false;
+    }
+    if (hasRefProp(node)) {
+      return true;
+    }
+    return Object.entries(node).some(([key, item]) => !key.startsWith('x-') && inPathItem(item));
+  };
+
+  const inOperation = (node: unknown): boolean => {
+    if (!enter(node)) {
+      return false;
+    }
+    if (Array.isArray(node.parameters) && node.parameters.some(inParameterOrHeader)) {
+      return true;
+    }
+    if (inRequestBody(node.requestBody)) {
+      return true;
+    }
+    if (
+      isRecord(node.responses) &&
+      Object.entries(node.responses).some(([key, res]) => !key.startsWith('x-') && inResponse(res))
+    ) {
+      return true;
+    }
+    return (
+      isRecord(node.callbacks) &&
+      Object.entries(node.callbacks).some(([key, cb]) => !key.startsWith('x-') && inCallback(cb))
+    );
+  };
+
+  function inPathItem(node: unknown): boolean {
+    if (!enter(node)) {
+      return false;
+    }
+    if (hasRefProp(node)) {
+      return true;
+    }
+    if (Array.isArray(node.parameters) && node.parameters.some(inParameterOrHeader)) {
+      return true;
+    }
+    return PATH_ITEM_METHODS.some((method) => inOperation(node[method]));
+  }
+
+  const checkMap = (map: unknown, predicate: (entry: unknown) => boolean) =>
+    isRecord(map) &&
+    Object.entries(map).some(([key, entry]) => !key.startsWith('x-') && predicate(entry));
+
+  if (checkMap(document.paths, inPathItem) || checkMap(document.webhooks, inPathItem)) {
     return true;
   }
-  return Object.values(value).some((child) => hasRef(child, seen));
+
+  if (isRecord(document.components)) {
+    const { components } = document;
+    if (
+      (isRecord(components.schemas) && Object.values(components.schemas).some(inSchema)) ||
+      (isRecord(components.responses) && Object.values(components.responses).some(inResponse)) ||
+      (isRecord(components.parameters) &&
+        Object.values(components.parameters).some(inParameterOrHeader)) ||
+      (isRecord(components.headers) &&
+        Object.values(components.headers).some(inParameterOrHeader)) ||
+      (isRecord(components.examples) && Object.values(components.examples).some(inRefOnly)) ||
+      (isRecord(components.requestBodies) &&
+        Object.values(components.requestBodies).some(inRequestBody)) ||
+      (isRecord(components.links) && Object.values(components.links).some(inRefOnly)) ||
+      (isRecord(components.securitySchemes) &&
+        Object.values(components.securitySchemes).some(inRefOnly)) ||
+      (isRecord(components.callbacks) && Object.values(components.callbacks).some(inCallback)) ||
+      (isRecord(components.pathItems) && Object.values(components.pathItems).some(inPathItem))
+    ) {
+      return true;
+    }
+  }
+
+  return (
+    (isRecord(document.definitions) && Object.values(document.definitions).some(inSchema)) ||
+    (isRecord(document.parameters) &&
+      Object.values(document.parameters).some(inParameterOrHeader)) ||
+    (isRecord(document.responses) && Object.values(document.responses).some(inResponse)) ||
+    (isRecord(document.securityDefinitions) &&
+      Object.values(document.securityDefinitions).some(inRefOnly))
+  );
 };
 
-const loadSpec = async (specPath: string, isUrl: boolean): Promise<OpenApiDocument> => {
+type UrlDownloadOpts = {
+  redirects: RedirectPolicy;
+  maxBytes: number;
+  timeoutMs: number;
+};
+
+const downloadSpecText = async (specPath: string, opts: UrlDownloadOpts): Promise<string> => {
+  const shown = safeUrl(specPath);
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, opts.timeoutMs);
+
+  try {
+    const initialUrl = new URL(specPath);
+    let currentUrl = initialUrl;
+
+    for (let hop = 0; ; hop += 1) {
+      const response = await fetch(currentUrl.href, {
+        method: 'GET',
+        redirect: 'manual',
+        signal: controller.signal,
+      });
+
+      if (REDIRECT_STATUSES.has(response.status)) {
+        await response.body?.cancel().catch(() => {});
+        const location = response.headers.get('location');
+        if (!location) {
+          throw new Error('Redirect without Location header');
+        }
+        if (opts.redirects === 'refuse') {
+          throw new UrlPolicyError(
+            `generateMcpTools: refused a redirect from ${shown} (redirects is "refuse").`,
+          );
+        }
+        if (hop >= MAX_REDIRECTS) {
+          throw new UrlPolicyError(
+            `generateMcpTools: too many redirects while loading the OpenAPI spec from ${shown}.`,
+          );
+        }
+        const nextUrl = new URL(location, currentUrl);
+        if (nextUrl.protocol !== 'http:' && nextUrl.protocol !== 'https:') {
+          throw new UrlPolicyError(
+            `generateMcpTools: refused a redirect from ${shown} to a non-http(s) URL.`,
+          );
+        }
+        if (opts.redirects === 'same-host' && nextUrl.host !== initialUrl.host) {
+          throw new UrlPolicyError(
+            `generateMcpTools: refused a redirect from ${shown} to another host (redirects is "same-host").`,
+          );
+        }
+        currentUrl = nextUrl;
+        continue;
+      }
+
+      if (response.status < 200 || response.status >= 300) {
+        await response.body?.cancel().catch(() => {});
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const contentLengthHeader = response.headers.get('content-length');
+      if (contentLengthHeader != null && contentLengthHeader.trim() !== '') {
+        const contentLength = Number(contentLengthHeader);
+        if (Number.isFinite(contentLength) && contentLength > opts.maxBytes) {
+          await response.body?.cancel().catch(() => {});
+          throw new UrlPolicyError(
+            `generateMcpTools: the OpenAPI spec at ${shown} exceeds the ${opts.maxBytes}-byte limit.`,
+          );
+        }
+      }
+
+      if (!response.body) {
+        return '';
+      }
+
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) {
+          break;
+        }
+        totalBytes += value.byteLength;
+        if (totalBytes > opts.maxBytes) {
+          await reader.cancel().catch(() => {});
+          throw new UrlPolicyError(
+            `generateMcpTools: the OpenAPI spec at ${shown} exceeds the ${opts.maxBytes}-byte limit.`,
+          );
+        }
+        chunks.push(value);
+      }
+
+      return Buffer.concat(chunks, totalBytes).toString('utf8');
+    }
+  } catch (error) {
+    if (timedOut) {
+      throw new UrlPolicyError(
+        `generateMcpTools: timed out after ${opts.timeoutMs} ms while loading the OpenAPI spec from ${shown}.`,
+      );
+    }
+    if (error instanceof UrlPolicyError) {
+      throw error;
+    }
+    throw new Error('Could not download OpenAPI spec');
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+const parseSpecText = async (text: string): Promise<OpenApiDocument> => {
+  if (text.trim() === '') {
+    throw new Error('OpenAPI document is empty');
+  }
+
+  let parsedJson: unknown;
+  let isJson = false;
+  try {
+    parsedJson = JSON.parse(text);
+    isJson = true;
+  } catch {
+    // Not JSON; fall through to YAML parsing.
+  }
+
+  if (isJson) {
+    if (!isRecord(parsedJson)) {
+      throw new Error('OpenAPI document root must be an object');
+    }
+    return parsedJson as OpenApiDocument;
+  }
+
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskade-openapi-spec-'));
+  const tempFile = path.join(tempDir, 'spec.yaml');
+  try {
+    fs.writeFileSync(tempFile, text, 'utf8');
+    const parsedYaml = await parse(tempFile);
+    if (!isRecord(parsedYaml)) {
+      throw new Error('OpenAPI document root must be an object');
+    }
+    return parsedYaml as OpenApiDocument;
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+};
+
+const loadSpec = async (
+  specPath: string,
+  isUrl: boolean,
+  urlOpts: UrlDownloadOpts,
+): Promise<OpenApiDocument> => {
   if (isUrl) {
     // A spec from a URL may only use references inside the same document, so that it cannot
-    // pull a local file or another address into the generated code. The parser's message
-    // holds the full URL, so the error has a fixed text and no cause.
+    // pull a local file or another address into the generated code. Errors show the safe URL
+    // and carry no cause, so credentials or query tokens never leak.
     try {
-      return (await dereference(specPath, {
+      const text = await downloadSpecText(specPath, urlOpts);
+      const rawDocument = await parseSpecText(text);
+      return (await dereference(rawDocument, {
         resolve: { file: false, external: false },
       })) as OpenApiDocument;
-    } catch {
+    } catch (error) {
+      if (error instanceof UrlPolicyError) {
+        throw new Error(error.message);
+      }
       throw new Error(
         `generateMcpTools: could not load the OpenAPI spec from ${safeUrl(specPath)}. ` +
           'Check that the URL answers with an OpenAPI document in JSON or YAML.',
@@ -72,6 +470,34 @@ const loadSpec = async (specPath: string, isUrl: boolean): Promise<OpenApiDocume
  * Returns the generated source, and writes it to `outputPath` when one is given.
  */
 export const generateMcpTools = async (opts: GenerateMcpToolsOpts): Promise<string> => {
+  const exportName = opts.exportName ?? 'registerTools';
+  if (!isValidIdentifier(exportName)) {
+    throw new Error(
+      `generateMcpTools: exportName must be a valid JavaScript identifier; got ${JSON.stringify(exportName)}.`,
+    );
+  }
+
+  const redirects = opts.redirects ?? 'follow';
+  if (redirects !== 'follow' && redirects !== 'refuse' && redirects !== 'same-host') {
+    throw new Error(
+      `generateMcpTools: redirects must be "follow", "refuse", or "same-host"; got ${JSON.stringify(redirects)}.`,
+    );
+  }
+
+  const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES;
+  if (!Number.isInteger(maxBytes) || maxBytes <= 0) {
+    throw new Error(
+      `generateMcpTools: maxBytes must be a positive integer; got ${String(opts.maxBytes)}.`,
+    );
+  }
+
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new Error(
+      `generateMcpTools: timeoutMs must be a positive finite number; got ${String(opts.timeoutMs)}.`,
+    );
+  }
+
   const isUrl = /^https?:\/\//i.test(opts.specPath);
   const otherScheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(opts.specPath);
   if (!isUrl && otherScheme) {
@@ -81,9 +507,9 @@ export const generateMcpTools = async (opts: GenerateMcpToolsOpts): Promise<stri
     );
   }
 
-  const document = await loadSpec(opts.specPath, isUrl);
+  const document = await loadSpec(opts.specPath, isUrl, { redirects, maxBytes, timeoutMs });
 
-  if (isUrl && hasRef(document)) {
+  if (isUrl && hasOpenApiRef(document)) {
     throw new Error(
       `generateMcpTools: the spec at ${safeUrl(opts.specPath)} has a $ref to another document. ` +
         'A spec loaded from a URL may only use $refs inside the same document. ' +
@@ -113,6 +539,6 @@ export const generateMcpTools = async (opts: GenerateMcpToolsOpts): Promise<stri
     document,
     path: opts.outputPath,
     isActionsEnabled: opts.allowOperations,
-    exportName: opts.exportName ?? 'registerTools',
+    exportName,
   });
 };

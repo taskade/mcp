@@ -5,7 +5,7 @@ export const isOperation = (
   method: string,
   _operation: any,
 ): _operation is OpenAPIV3.OperationObject => {
-  return ['get', 'post', 'put', 'delete', 'patch'].includes(method.toLowerCase());
+  return ['get', 'post', 'put', 'delete', 'patch', 'head'].includes(method.toLowerCase());
 };
 
 export const isParameterObject = (
@@ -32,152 +32,184 @@ export const getResponseObject = (
 
 export const convertOpenApiSchemaToJsonSchema = (
   schema: OpenAPIV3.SchemaObject | OpenAPIV3.ReferenceObject,
+  ancestors = new Set<object>(),
 ): IJsonSchema => {
+  if (ancestors.has(schema)) {
+    return {};
+  }
+
   if ('$ref' in schema) {
     // Should already be dereferenced
     throw new Error('Reference not supported');
   }
 
-  const jsonSchema: IJsonSchema = {};
+  ancestors.add(schema);
+  try {
+    const jsonSchema: IJsonSchema = {};
 
-  // Handle basic properties
-  if (schema.type) {
-    jsonSchema.type = schema.type;
-  }
-
-  if (schema.description) {
-    jsonSchema.description = schema.description;
-  }
-
-  if (schema.default !== undefined) {
-    jsonSchema.default = schema.default;
-  }
-
-  if (schema.example !== undefined) {
-    jsonSchema.examples = [schema.example];
-  }
-
-  // Handle enum
-  if (schema.enum) {
-    jsonSchema.enum = schema.enum;
-  }
-
-  // Handle format
-  if (schema.format) {
-    jsonSchema.format = schema.format;
-  }
-
-  // Handle number/integer constraints
-  if (schema.minimum !== undefined) {
-    jsonSchema.minimum = schema.minimum;
-  }
-  if (schema.maximum !== undefined) {
-    jsonSchema.maximum = schema.maximum;
-  }
-  if (typeof schema.exclusiveMinimum === 'number') {
-    jsonSchema.exclusiveMinimum = schema.exclusiveMinimum;
-  }
-  if (typeof schema.exclusiveMaximum === 'number') {
-    jsonSchema.exclusiveMaximum = schema.exclusiveMaximum;
-  }
-  if (schema.multipleOf !== undefined) {
-    jsonSchema.multipleOf = schema.multipleOf;
-  }
-
-  // Handle string constraints
-  if (schema.minLength !== undefined) {
-    jsonSchema.minLength = schema.minLength;
-  }
-  if (schema.maxLength !== undefined) {
-    jsonSchema.maxLength = schema.maxLength;
-  }
-  if (schema.pattern) {
-    jsonSchema.pattern = schema.pattern;
-  }
-
-  // Handle array
-  if (schema.type === 'array' && schema.items) {
-    jsonSchema.items = Array.isArray(schema.items)
-      ? schema.items.map((item) => convertOpenApiSchemaToJsonSchema(item))
-      : convertOpenApiSchemaToJsonSchema(schema.items);
-
-    if (schema.minItems !== undefined) {
-      jsonSchema.minItems = schema.minItems;
+    // Handle basic properties
+    if (schema.type) {
+      jsonSchema.type = schema.type;
     }
-    if (schema.maxItems !== undefined) {
-      jsonSchema.maxItems = schema.maxItems;
-    }
-    if (schema.uniqueItems !== undefined) {
-      jsonSchema.uniqueItems = schema.uniqueItems;
-    }
-  }
 
-  // Handle object
-  if (schema.type === 'object' || schema.properties || schema.additionalProperties) {
-    jsonSchema.type = 'object';
+    if (schema.description) {
+      jsonSchema.description = schema.description;
+    }
 
-    if (schema.properties) {
-      jsonSchema.properties = {};
-      for (const [key, value] of Object.entries(schema.properties)) {
-        jsonSchema.properties[key] = convertOpenApiSchemaToJsonSchema(value);
+    if (schema.default !== undefined) {
+      jsonSchema.default = schema.default;
+    }
+
+    if (schema.example !== undefined) {
+      jsonSchema.examples = [schema.example];
+    }
+
+    // Handle enum
+    if (schema.enum) {
+      jsonSchema.enum = schema.enum;
+    }
+
+    // Handle format
+    if (schema.format) {
+      jsonSchema.format = schema.format;
+    }
+
+    // Handle number/integer constraints
+    if (schema.minimum !== undefined) {
+      jsonSchema.minimum = schema.minimum;
+    }
+    if (schema.maximum !== undefined) {
+      jsonSchema.maximum = schema.maximum;
+    }
+    if (typeof schema.exclusiveMinimum === 'number') {
+      jsonSchema.exclusiveMinimum = schema.exclusiveMinimum;
+    }
+    if (typeof schema.exclusiveMaximum === 'number') {
+      jsonSchema.exclusiveMaximum = schema.exclusiveMaximum;
+    }
+    if (schema.multipleOf !== undefined) {
+      jsonSchema.multipleOf = schema.multipleOf;
+    }
+
+    // Handle string constraints
+    if (schema.minLength !== undefined) {
+      jsonSchema.minLength = schema.minLength;
+    }
+    if (schema.maxLength !== undefined) {
+      jsonSchema.maxLength = schema.maxLength;
+    }
+    if (schema.pattern) {
+      jsonSchema.pattern = schema.pattern;
+    }
+
+    // Handle array
+    if (schema.type === 'array' && schema.items) {
+      jsonSchema.items = Array.isArray(schema.items)
+        ? schema.items.map((item) => convertOpenApiSchemaToJsonSchema(item, ancestors))
+        : convertOpenApiSchemaToJsonSchema(schema.items, ancestors);
+
+      if (schema.minItems !== undefined) {
+        jsonSchema.minItems = schema.minItems;
+      }
+      if (schema.maxItems !== undefined) {
+        jsonSchema.maxItems = schema.maxItems;
+      }
+      if (schema.uniqueItems !== undefined) {
+        jsonSchema.uniqueItems = schema.uniqueItems;
       }
     }
 
-    if (schema.additionalProperties !== undefined) {
-      jsonSchema.additionalProperties =
-        typeof schema.additionalProperties === 'boolean'
-          ? schema.additionalProperties
-          : convertOpenApiSchemaToJsonSchema(schema.additionalProperties);
+    // Handle object
+    if (schema.type === 'object' || schema.properties || schema.additionalProperties) {
+      jsonSchema.type = 'object';
+
+      if (schema.properties) {
+        jsonSchema.properties = {};
+        for (const [key, value] of Object.entries(schema.properties)) {
+          jsonSchema.properties[key] = convertOpenApiSchemaToJsonSchema(value, ancestors);
+        }
+      }
+
+      if (schema.additionalProperties !== undefined) {
+        jsonSchema.additionalProperties =
+          typeof schema.additionalProperties === 'boolean'
+            ? schema.additionalProperties
+            : convertOpenApiSchemaToJsonSchema(schema.additionalProperties, ancestors);
+      }
+
+      if (schema.required) {
+        jsonSchema.required = schema.required;
+      }
+
+      if (schema.minProperties !== undefined) {
+        jsonSchema.minProperties = schema.minProperties;
+      }
+      if (schema.maxProperties !== undefined) {
+        jsonSchema.maxProperties = schema.maxProperties;
+      }
     }
 
-    if (schema.required) {
-      jsonSchema.required = schema.required;
+    // Handle allOf, anyOf, oneOf
+    if (schema.allOf) {
+      jsonSchema.allOf = schema.allOf.map((s) => convertOpenApiSchemaToJsonSchema(s, ancestors));
+    }
+    if (schema.anyOf) {
+      jsonSchema.anyOf = schema.anyOf.map((s) => convertOpenApiSchemaToJsonSchema(s, ancestors));
+    }
+    if (schema.oneOf) {
+      jsonSchema.oneOf = schema.oneOf.map((s) => convertOpenApiSchemaToJsonSchema(s, ancestors));
+    }
+    if (schema.not) {
+      jsonSchema.not = convertOpenApiSchemaToJsonSchema(schema.not, ancestors);
     }
 
-    if (schema.minProperties !== undefined) {
-      jsonSchema.minProperties = schema.minProperties;
+    // Handle nullable
+    if (schema.nullable) {
+      if (jsonSchema.allOf) {
+        if (
+          jsonSchema.allOf.length > 0 &&
+          jsonSchema.allOf.every((member) => hasNullBranch([member]))
+        ) {
+          return jsonSchema;
+        }
+        const { description, default: defaultValue, examples, ...base } = jsonSchema;
+        const nullableAllOf: IJsonSchema = {};
+        if (description !== undefined) {
+          nullableAllOf.description = description;
+        }
+        if (defaultValue !== undefined) {
+          nullableAllOf.default = defaultValue;
+        }
+        if (examples !== undefined) {
+          nullableAllOf.examples = examples;
+        }
+        nullableAllOf.anyOf = [base, { type: 'null' }];
+        return nullableAllOf;
+      }
+
+      const hasBranches = Boolean(jsonSchema.anyOf || jsonSchema.oneOf);
+
+      if (jsonSchema.anyOf && !hasNullBranch(jsonSchema.anyOf)) {
+        jsonSchema.anyOf = [...jsonSchema.anyOf, { type: 'null' }];
+      }
+      if (jsonSchema.oneOf && !hasNullBranch(jsonSchema.oneOf)) {
+        jsonSchema.oneOf = [...jsonSchema.oneOf, { type: 'null' }];
+      }
+      if (jsonSchema.enum && !jsonSchema.enum.includes(null)) {
+        jsonSchema.enum = [...jsonSchema.enum, null];
+      }
+
+      if (jsonSchema.type) {
+        jsonSchema.type = appendNullType(jsonSchema.type);
+      } else if (!hasBranches && !jsonSchema.enum) {
+        jsonSchema.type = 'null';
+      }
     }
-    if (schema.maxProperties !== undefined) {
-      jsonSchema.maxProperties = schema.maxProperties;
-    }
+
+    return jsonSchema;
+  } finally {
+    ancestors.delete(schema);
   }
-
-  // Handle allOf, anyOf, oneOf
-  if (schema.allOf) {
-    jsonSchema.allOf = schema.allOf.map((s) => convertOpenApiSchemaToJsonSchema(s));
-  }
-  if (schema.anyOf) {
-    jsonSchema.anyOf = schema.anyOf.map((s) => convertOpenApiSchemaToJsonSchema(s));
-  }
-  if (schema.oneOf) {
-    jsonSchema.oneOf = schema.oneOf.map((s) => convertOpenApiSchemaToJsonSchema(s));
-  }
-  if (schema.not) {
-    jsonSchema.not = convertOpenApiSchemaToJsonSchema(schema.not);
-  }
-
-  // Handle nullable
-  if (schema.nullable) {
-    const hasBranches = Boolean(jsonSchema.anyOf || jsonSchema.oneOf);
-
-    if (jsonSchema.anyOf && !hasNullBranch(jsonSchema.anyOf)) {
-      jsonSchema.anyOf = [...jsonSchema.anyOf, { type: 'null' }];
-    }
-    if (jsonSchema.oneOf && !hasNullBranch(jsonSchema.oneOf)) {
-      jsonSchema.oneOf = [...jsonSchema.oneOf, { type: 'null' }];
-    }
-    if (jsonSchema.enum && !jsonSchema.enum.includes(null)) {
-      jsonSchema.enum = [...jsonSchema.enum, null];
-    }
-
-    if (jsonSchema.type) {
-      jsonSchema.type = appendNullType(jsonSchema.type);
-    } else if (!hasBranches && !jsonSchema.enum) {
-      jsonSchema.type = 'null';
-    }
-  }
-
-  return jsonSchema;
 };
 
 /**
@@ -221,33 +253,64 @@ const appendNullType = (type: NonNullable<IJsonSchema['type']>): IJsonSchema['ty
  * branch, but are simultaneously required. We resolve this by distributing the
  * other members into each branch so each branch knows about every sibling key.
  */
-export const normalizeAllOf = (schema: IJsonSchema): IJsonSchema => {
+const isObjectLikeSchema = (schema: IJsonSchema): boolean => {
+  if (schema.type === 'object') {
+    return true;
+  }
+  if (schema.type !== undefined) {
+    return false;
+  }
+  return (
+    schema.properties !== undefined ||
+    schema.additionalProperties !== undefined ||
+    schema.required !== undefined ||
+    schema.minProperties !== undefined ||
+    schema.maxProperties !== undefined
+  );
+};
+
+export const normalizeAllOf = (schema: IJsonSchema, ancestors = new Set<object>()): IJsonSchema => {
   if (!schema || typeof schema !== 'object') {
     return schema;
   }
+  if (ancestors.has(schema)) {
+    return {};
+  }
+
+  const nextAncestors = new Set(ancestors);
+  nextAncestors.add(schema);
 
   const next: IJsonSchema = { ...schema };
 
   if (next.properties) {
     const props: Record<string, IJsonSchema> = {};
     for (const [k, v] of Object.entries(next.properties)) {
-      props[k] = normalizeAllOf(v as IJsonSchema);
+      props[k] = normalizeAllOf(v as IJsonSchema, nextAncestors);
     }
     next.properties = props;
   }
+  if (typeof next.additionalProperties === 'object' && next.additionalProperties != null) {
+    next.additionalProperties = normalizeAllOf(
+      next.additionalProperties as IJsonSchema,
+      nextAncestors,
+    );
+  }
   if (next.items) {
     next.items = Array.isArray(next.items)
-      ? next.items.map((i) => normalizeAllOf(i as IJsonSchema))
-      : normalizeAllOf(next.items as IJsonSchema);
+      ? next.items.map((i) => normalizeAllOf(i as IJsonSchema, nextAncestors))
+      : normalizeAllOf(next.items as IJsonSchema, nextAncestors);
   }
   if (Array.isArray(next.anyOf)) {
-    next.anyOf = next.anyOf.map((s) => normalizeAllOf(s as IJsonSchema));
+    next.anyOf = next.anyOf.map((s) => normalizeAllOf(s as IJsonSchema, nextAncestors));
   }
   if (Array.isArray(next.oneOf)) {
-    next.oneOf = next.oneOf.map((s) => normalizeAllOf(s as IJsonSchema));
+    next.oneOf = next.oneOf.map((s) => normalizeAllOf(s as IJsonSchema, nextAncestors));
   }
   if (Array.isArray(next.allOf)) {
-    next.allOf = next.allOf.map((s) => normalizeAllOf(s as IJsonSchema));
+    next.allOf = next.allOf.map((s) => normalizeAllOf(s as IJsonSchema, nextAncestors));
+  }
+  if (typeof next.not === 'object' && next.not != null) {
+    next.not = normalizeAllOf(next.not as IJsonSchema, nextAncestors);
   }
 
   if (!Array.isArray(next.allOf) || next.allOf.length === 0) {
@@ -269,7 +332,7 @@ export const normalizeAllOf = (schema: IJsonSchema): IJsonSchema => {
     delete (branchSiblings as any)[branchKey];
 
     const distributed = branches.map((b) =>
-      normalizeAllOf({ allOf: [...others, branchSiblings, b] }),
+      normalizeAllOf({ allOf: [...others, branchSiblings, b] }, nextAncestors),
     );
 
     const result: IJsonSchema = { ...next };
@@ -278,11 +341,30 @@ export const normalizeAllOf = (schema: IJsonSchema): IJsonSchema => {
     return result;
   }
 
-  // All members are plain — merge them into one object schema.
-  const merged = mergeObjectSchemas(members);
-  const result: IJsonSchema = { ...next, ...merged };
-  delete result.allOf;
-  return result;
+  const nonEmptyMembers = members.filter((m) => Object.keys(m).length > 0);
+  if (nonEmptyMembers.length === 0) {
+    const result: IJsonSchema = { ...next };
+    delete result.allOf;
+    return result;
+  }
+
+  const { allOf: _allOf, ...outer } = next;
+
+  if (
+    nonEmptyMembers.length === 1 &&
+    !isObjectLikeSchema(nonEmptyMembers[0]) &&
+    !isObjectLikeSchema(outer)
+  ) {
+    return { ...nonEmptyMembers[0], ...outer };
+  }
+
+  if (nonEmptyMembers.every(isObjectLikeSchema)) {
+    const toMerge = isObjectLikeSchema(outer) ? [outer, ...nonEmptyMembers] : nonEmptyMembers;
+    const merged = mergeObjectSchemas(toMerge);
+    return { ...outer, ...merged };
+  }
+
+  return next;
 };
 
 const mergeObjectSchemas = (schemas: IJsonSchema[]): IJsonSchema => {

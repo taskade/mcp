@@ -56,4 +56,15 @@ describe('normalizeAllOf', () => {
     const schema = { type: 'object', properties: { x: { type: 'string' } } };
     expect(normalizeAllOf(schema as never)).toEqual(schema);
   });
+
+  it('terminates on a cyclic schema without overflowing the stack (#186)', () => {
+    const cyclic: Record<string, unknown> = {
+      type: 'object',
+      properties: { name: { type: 'string' } },
+    };
+    (cyclic.properties as Record<string, unknown>).self = cyclic;
+
+    const out = normalizeAllOf(cyclic as never);
+    expect((out.properties as Record<string, unknown>).self).toEqual({});
+  });
 });
