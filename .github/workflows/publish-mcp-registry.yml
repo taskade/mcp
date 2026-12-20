@@ -5,8 +5,9 @@ name: Publish to MCP Registry
 #
 # Trigger:
 #   - automatically when a `@taskade/mcp-server@<version>` tag is pushed. The
-#     "Push release tags" step in release.yml pushes it after the npm publish, so
-#     the npm version always exists before we register it. That step runs only
+#     "Push release tags" step in release.yml pushes it after the npm publish.
+#     npm serves the new version some time later, so the job waits for npm
+#     before it registers the version. The "Push release tags" step runs only
 #     with the release App token, because a tag pushed with GITHUB_TOKEN does not
 #     start this workflow.
 #   - manually via "Run workflow" to (re)publish the current npm version.
@@ -44,6 +45,43 @@ jobs:
           set -euo pipefail
           curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar -xz -f - mcp-publisher
           sudo mv mcp-publisher /usr/local/bin/
+
+      # The registry checks the npm version once and rejects a 404. npm serves a
+      # new version some time after `npm publish` returns (94 s for 1.0.3, 155 s
+      # for 1.0.4), but the tag arrives seconds after it. This step runs before
+      # the login because a registry token expires after 5 minutes.
+      - name: Wait for npm to serve the tagged version
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG_NAME#@taskade/mcp-server@}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag '${TAG_NAME}' is not of the form @taskade/mcp-server@X.Y.Z. There is no npm version to wait for."
+            exit 1
+          fi
+          # The same URL that the registry reads.
+          url="https://registry.npmjs.org/@taskade%2Fmcp-server/${version}"
+          timeout="${NPM_WAIT_TIMEOUT_SECONDS:-300}"
+          interval=10
+          deadline=$((SECONDS + timeout))
+          check=1
+          while true; do
+            if curl --fail --silent --show-error --output /dev/null --max-time 10 \
+              --header 'Accept: application/json' "$url"; then
+              echo "npm serves @taskade/mcp-server@${version} (check ${check})."
+              exit 0
+            fi
+            if (( SECONDS + interval > deadline )); then
+              break
+            fi
+            echo "npm does not serve @taskade/mcp-server@${version} yet. Next check in ${interval} s."
+            sleep "$interval"
+            check=$((check + 1))
+          done
+          echo "::error::npm does not serve @taskade/mcp-server@${version} yet after ${check} checks in ${SECONDS} s. The registry rejects a version that npm does not serve. A rerun of this workflow is safe."
+          exit 1
 
       - name: Authenticate via GitHub OIDC
         run: mcp-publisher login github-oidc
