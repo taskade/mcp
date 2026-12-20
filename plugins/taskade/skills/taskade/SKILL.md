@@ -34,7 +34,7 @@ Taskade turns one prompt into a running app. The user is usually a business owne
 
 ## Start here
 
-- **Only this link, or a task that needs the user's Taskade data.** Connect, then do the task. With only this link and a client that can add a server, say in one line that you will add the Taskade MCP server, then add it.
+- **Only this link, or a task that needs the user's Taskade data.** Connect, then do the task.
 - **A request pasted from a Taskade page** (a kit to copy, or an app, agent or automation to build). Do that one job. With no Taskade tools, connect first if you can. If you cannot, or no page of `list_spaces` lists a workspace and the last page has `hiddenForPlan` (show its hint), give the link of the job and stop: the clone link of a kit ("App kits"), else the `/create?prompt=` link of the request ("Hand off to Taskade EVE").
 - **A question about Taskade** (what it does, plans, how it compares). Answer from "Words", `https://www.taskade.com/llms.txt`, and `learn_taskade` when the server lists it. Change no client configuration.
 
@@ -42,9 +42,9 @@ Taskade turns one prompt into a running app. The user is usually a business owne
 
 If Taskade tools are in your tool list, use them and skip this section. If your client loads tools on demand, search the list first.
 
-If the Taskade plugin is installed, or your client has a Taskade server, it waits for the sign-in: do not add a second server. Call the sign-in tool of your client when one is listed. Else tell the user: in Claude Code, run `/mcp`, pick the Taskade server and sign in. In Codex, run `codex mcp login` with the name of the Taskade server. Elsewhere, connect Taskade in the MCP or connector settings. With no Taskade server, the setup is your work:
+If the Taskade plugin is installed, or your client has a Taskade server, it waits for the sign-in: do not add a second server. Call the sign-in tool of your client when one is listed. Else tell the user: in Claude Code, run `/mcp`, pick the Taskade server and sign in. In Codex, run `codex mcp login` with the name of the Taskade server. Elsewhere, connect Taskade in the MCP or connector settings.
 
-- This plugin holds the Taskade MCP server `https://www.taskade.com/mcp` (Streamable HTTP, OAuth 2.0 with PKCE). Add no other server and install nothing.
+This plugin holds the Taskade MCP server `https://www.taskade.com/mcp` (Streamable HTTP, OAuth 2.0 with PKCE). Add no other server and install nothing.
 
 The sign-in and the plan:
 
