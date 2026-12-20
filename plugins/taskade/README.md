@@ -1,4 +1,4 @@
-<!-- Generated from taskade/skills version 0.9.8 by scripts/sync-mcp.sh. Edit the plugin in taskade/skills, not here. -->
+<!-- Generated from taskade/skills version 0.9.9 by scripts/sync-mcp.sh. Edit the plugin in taskade/skills, not here. -->
 
 # Taskade
 
@@ -49,7 +49,7 @@ The plugin uses the hosted Taskade MCP server at `https://www.taskade.com/mcp`. 
 - **One server.** The plugin declares one MCP server in `.mcp.json`: the hosted Taskade server at `https://www.taskade.com/mcp`. You sign in to it with your Taskade account through OAuth. Each Taskade tool call goes to that server. The server reads and writes only the workspaces that your account can access.
 - **No code of its own.** The plugin has no hooks, no scripts and no local server. Installing it runs nothing on your machine.
 - **Your yes.** A skill changes your workspace only when you ask for the change or say yes to it.
-- **Commands.** `taskade-repo-to-project` reads the local repository with `git`, and sends no source code to Taskade. When you want the open GitHub issues, it reads them with the GitHub CLI and your own GitHub sign-in. When the Taskade tools do not show after the sign-in, the front door `taskade` can run `npx @taskade/cli doctor`. It downloads the Taskade CLI from npm, checks the setup and changes nothing.
+- **Commands.** `taskade-repo-to-project` reads the local repository with `git`, and sends no source code to Taskade. When you want the open GitHub issues, it reads them with the GitHub CLI and your own GitHub sign-in.
 - **Pages.** `taskade-know-my-business` reads a web page only when you give its address and ask for it. The front door `taskade` reads `https://www.taskade.com/llms.txt` to answer a question about Taskade. With no kit search tool, `taskade-clone-kit` and the front door read the public kit pages on `https://www.taskade.com`. When your client has a browser, `taskade-fix-app` and `taskade-fix-first-screen` open the link of your app to check it.
 - **Local files.** `taskade-publish-app` writes its backup to a local folder (`./taskade-backup/` unless you name another one). When your client can write files, some skills keep a local log of the rows that they add.
 

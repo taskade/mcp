@@ -101,19 +101,58 @@ function readManifest(dir: string): Record<string, unknown> {
   return JSON.parse(readFileSync(join(dir, '.claude-plugin/plugin.json'), 'utf8'));
 }
 
+// The front door of the plugin folder is a variant of the root copy. scripts/plugin-variant.mjs
+// of taskade/skills writes it at each sync.
+const frontDoor = 'taskade/SKILL.md';
+const variantParagraph = 'This plugin holds the Taskade MCP server';
+const setupText = [
+  'npx ',
+  'claude mcp add',
+  'codex mcp add',
+  'plugin install',
+  'marketplace add',
+  'skills add',
+  'curl ',
+  'Bearer',
+];
+
 describe('plugins/taskade (the Claude directory plugin folder)', () => {
   it('holds the same skills as the root skills/ folder', () => {
     const rootFiles = filesIn(join(repoRoot, 'skills'));
     const pluginFiles = filesIn(join(pluginDir, 'skills'));
     expect(pluginFiles, `The skill file lists differ.\n${fixCommands}\n`).toEqual(rootFiles);
 
+    // The front door is a plugin variant since taskade/skills 0.9.9. The next test checks it.
     const changed = rootFiles.filter(
       (file) =>
+        file !== frontDoor &&
         !readFileSync(join(repoRoot, 'skills', file)).equals(
           readFileSync(join(pluginDir, 'skills', file)),
         ),
     );
     expect(changed, `These skill files differ from the root copy.\n${fixCommands}\n`).toEqual([]);
+  });
+
+  it('holds the plugin variant of the front door, with no setup command', () => {
+    const root = readFileSync(join(repoRoot, 'skills', frontDoor), 'utf8');
+    const variant = readFileSync(join(pluginDir, 'skills', frontDoor), 'utf8');
+
+    // The plugin holds the server and each skill, so its front door names no setup step.
+    const found = setupText.filter((text) => variant.includes(text));
+    expect(found, `The plugin copy of the front door holds setup text.\n${fixCommands}\n`).toEqual(
+      [],
+    );
+
+    // Each other line is a line of the root copy, or the start of one (a sentence was removed).
+    const rootLines = root.split('\n');
+    const added = variant
+      .split('\n')
+      .filter((line) => line.trim() !== '' && !line.startsWith(variantParagraph))
+      .filter((line) => !rootLines.some((rootLine) => rootLine.startsWith(line)));
+    expect(added, `The plugin copy of the front door holds new text.\n${fixCommands}\n`).toEqual(
+      [],
+    );
+    expect(variant.split(variantParagraph).length - 1).toBe(1);
   });
 
   it('holds the same .mcp.json, LICENSE and logo as the repo root', () => {

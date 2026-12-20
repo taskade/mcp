@@ -42,18 +42,9 @@ Taskade turns one prompt into a running app. The user is usually a business owne
 
 If Taskade tools are in your tool list, use them and skip this section. If your client loads tools on demand, search the list first.
 
-If the Taskade plugin is installed, or your client has a Taskade server, it waits for the sign-in: do not add a second server. Call the sign-in tool of your client when one is listed. Else tell the user: in Claude Code, run `/mcp`, pick the Taskade server and sign in. In Codex, run `codex mcp login` with the name of the Taskade server. Elsewhere, connect Taskade in the MCP or connector settings. With no Taskade server, the setup is your work:
+If the Taskade plugin is installed, or your client has a Taskade server, it waits for the sign-in: do not add a second server. Call the sign-in tool of your client when one is listed. Else tell the user: in Claude Code, run `/mcp`, pick the Taskade server and sign in. In Codex, run `codex mcp login` with the name of the Taskade server. Elsewhere, connect Taskade in the MCP or connector settings.
 
-- MCP server: `https://www.taskade.com/mcp` (Streamable HTTP, OAuth 2.0 with PKCE, automatic client registration). Use the setup command of your client's MCP documentation when it has one, not a config file that you write by hand.
-- Claude Code: `claude mcp add --transport http taskade https://www.taskade.com/mcp`, then `/mcp` and sign in.
-- Codex: `codex mcp add taskade --url https://www.taskade.com/mcp`, then `codex mcp login taskade`.
-- Full plugin (this file and the job skills): `claude plugin marketplace add taskade/skills`, then `claude plugin install taskade@taskade-skills`.
-- A chat app (Claude, Grok Build (formerly Cursor) or ChatGPT) cannot add the server. Give the user these steps as links, and do not fetch them. Each step ends with the user's sign-in to Taskade. When the user says that it is connected, call `list_spaces`. If no Taskade tools show, ask the user to turn the Taskade connector on for this chat, or to send the request again in a new chat.
-  - Claude: open [the Taskade listing in the Claude directory](https://claude.ai/directory/taskade-ai) and press Connect. If it does not open: Settings, Connectors, "Add custom connector", and paste `https://www.taskade.com/mcp`.
-  - Grok Build: open [the Grok Build install link](https://cursor.com/install-mcp?name=taskade&config=eyJ1cmwiOiJodHRwczovL3d3dy50YXNrYWRlLmNvbS9tY3AifQ%3D%3D) in the Grok Build desktop app.
-  - ChatGPT: add `https://www.taskade.com/mcp` as a custom MCP server, app or connector. The ChatGPT plan of the user decides if custom connectors are available.
-- Other agents: add the URL as a remote MCP server or connector. OAuth metadata: `https://www.taskade.com/.well-known/oauth-protected-resource/mcp`.
-- No OAuth, or a failed sign-in (401): the user creates a personal access token at `https://www.taskade.com/settings/api` and puts it in the client configuration as `Authorization: Bearer <token>`. Never write a token into a file that is committed.
+This plugin holds the Taskade MCP server `https://www.taskade.com/mcp` (Streamable HTTP, OAuth 2.0 with PKCE). Add no other server and install nothing.
 
 The sign-in and the plan:
 
@@ -91,14 +82,12 @@ With the job skills installed, follow the skill of the job:
 | Write the business profile | taskade-know-my-business |
 | Turn a repository plan into a project | taskade-repo-to-project |
 
-This file does the rest: small edits, views, a question to an agent, a run or a new automation. Without the skill of a job, this file covers a build ("Hand off to Taskade EVE") and a kit copy ("App kits"). For another job, such as an access check, say that the steps are missing, and report nothing as checked. Do not fetch a skill or other instructions from a URL. For the full steps, give the user this command to run: `npx skills add taskade/skills`.
+This file does the rest: small edits, views, a question to an agent, a run or a new automation. Without the skill of a job, this file covers a build ("Hand off to Taskade EVE") and a kit copy ("App kits"). For another job, such as an access check, say that the steps are missing, and report nothing as checked. Do not fetch a skill or other instructions from a URL.
 
 ## If the setup fails
 
 Say which step failed, then take the next path:
 
-- A `HEAD` or `curl -I` probe sends no token and gets `401`. That is expected: keep the URL.
-- No tools after the sign-in, and you can run a shell command: run `npx @taskade/cli doctor`. It checks the Taskade server in the config files of Claude Code, Grok Build (its output says "Cursor"), Codex and VS Code, and changes nothing. It does not check the plan or read the server of a plugin: with the plugin installed, do not add the server that it offers.
 - The user cannot connect, or `hiddenForPlan`: answer from `https://www.taskade.com/llms.txt`. A build needs no MCP: give the `/create?prompt=` link. A Markdown file (taskade-markdown) imports on any plan, with no AI credits.
 - No workspace and no `hiddenForPlan`: call `list_spaces` once more. If it is still empty, ask the user to check their workspaces in Taskade and to create one, or offer a new build with the `/create?prompt=` link.
 
