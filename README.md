@@ -2,47 +2,40 @@
 
 # Taskade MCP Server and Agent Plugin for Taskade Genesis
 
-**Run your [Taskade](https://www.taskade.com/?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) workspace from Claude, ChatGPT, Codex, Grok Build (formerly Cursor) or VS Code: plan a project, update tasks, ask an AI agent, create or run an automation, copy an App Kit, and edit a [Taskade Genesis](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) app or ask Taskade EVE to build one.**
-
-This is the official Taskade MCP server and agent plugin. [Taskade Genesis](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) builds apps with AI agents, automations and a workspace as the data layer. Taskade EVE is the builder inside Taskade. Connect your AI client here, and it can send a build to Taskade EVE, copy an App Kit, and work on the projects, agents and automations behind your apps.
+**The official Taskade MCP server and agent plugin connect Claude, ChatGPT, Codex, Grok Build (formerly Cursor), VS Code or any MCP client to your [Taskade](https://www.taskade.com/?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) workspace, so an AI agent can work on your projects, tasks, AI agents, automations, App Kits and [Taskade Genesis](https://www.taskade.com/create?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) apps.**
 
 The hosted server works on every Taskade plan, Free included. Each plan sets a daily number of MCP calls for each person. [Compare plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Create a Taskade account](https://www.taskade.com/signup?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp)
 
-The home of the Taskade agent skills is [taskade/skills](https://github.com/taskade/skills). Install them with `npx skills add taskade/skills`.
+</div>
 
-**One step.** Paste this to your agent:
+**Quick start.** Pick one path:
+
+| Path | Start |
+|---|---|
+| **Hosted server**<br>For a client that connects to remote MCP servers. This is the case for most clients. | Add `https://www.taskade.com/mcp` to your client, then sign in to Taskade. You install nothing.<br>Claude Code: `claude mcp add --transport http taskade https://www.taskade.com/mcp`<br>Codex: `codex mcp add taskade --url https://www.taskade.com/mcp`, then `codex mcp login taskade`<br>Grok Build (formerly Cursor), VS Code and Claude: the install buttons in [Connect in one step](#connect-in-one-step) |
+| **Local package**<br>For a client that runs only local stdio servers. | `npx -y @taskade/mcp-server`, with a [personal access token](https://www.taskade.com/settings/api) in `TASKADE_API_KEY`. The package forwards to the hosted server. The config file for each client is in [Local package (stdio)](#local-package-stdio). |
+| **Agent plugin**<br>The hosted server and the Taskade skills, for a coding agent. | Claude Code: `claude plugin marketplace add taskade/mcp`, then `claude plugin install taskade@taskade`<br>Codex, GitHub Copilot CLI, Gemini CLI and more: [Agent plugin](#agent-plugin-for-claude-code-codex-copilot-gemini-cli-and-grok-build-formerly-cursor)<br>The skills only: `npx skills add taskade/skills`, from [taskade/skills](https://github.com/taskade/skills), their home |
+
+Or paste this to your agent. It does the setup:
 
 ```text
 Set up Taskade for me. Read and follow https://www.taskade.com/SKILL.md
 ```
 
-Or add the hosted server to a client that connects to remote MCP servers:
+**What an agent can do.** The hosted tools cover these areas. The full list is in [Hosted tools](#hosted-tools).
 
-```text
-https://www.taskade.com/mcp
-```
+- **Projects and tasks:** search, read, create and change projects, tasks, notes, dates, assignees and custom fields (`search`, `read_project`, `create_task`, `update_task`)
+- **AI agents:** create an agent, attach knowledge, and ask it a question (`create_agent`, `add_knowledge_project`, `prompt_agent`)
+- **Automations:** create an automation, turn it On or Off, run it, and read its runs (`create_automation`, `switch_automation`, `run_flow`, `get_flow_runs`)
+- **Taskade Genesis apps:** ask Taskade EVE to build an app, edit the app files, and check, restore or export an app (`build_app`, `write_file`, `list_my_apps`, `app_versions`, `export_app`)
+- **App Kits:** find a kit, copy it into a workspace, and publish a version of your kit (`search_kits`, `clone_kit`, `publish_kit_version`)
+- **Workspaces:** list workspaces, folders, media and templates, and read the guides of Taskade (`list_spaces`, `learn_taskade`)
 
-Or add the local package to a client that runs only local servers. It needs a [personal access token](https://www.taskade.com/settings/api):
+**Docs and links.** [Taskade MCP](https://www.taskade.com/mcp) · [MCP docs](https://www.taskade.com/docs/mcp?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Developer docs](https://docs.taskade.com) ([open source](https://github.com/taskade/docs)) · [Agent skills](https://github.com/taskade/skills) · MCP Registry: [`io.github.taskade/mcp-server`](https://registry.modelcontextprotocol.io/?q=io.github.taskade%2Fmcp-server)
 
-```json
-{
-  "mcpServers": {
-    "taskade": {
-      "command": "npx",
-      "args": ["-y", "@taskade/mcp-server"],
-      "env": {
-        "TASKADE_API_KEY": "your-api-key-here"
-      }
-    }
-  }
-}
-```
+**For agents.** [`SKILL.md`](https://www.taskade.com/SKILL.md) · [Tool list (JSON)](https://www.taskade.com/.well-known/mcp/tools.json) · [Server card (JSON)](https://www.taskade.com/.well-known/mcp/server-card.json) · [`llms.txt`](https://www.taskade.com/llms.txt)
 
-The package forwards to the hosted server, so the plan rules of the hosted server apply too. Add `"--legacy"` to `args` to serve the tools of version 0.2. The file and the steps for each client are in [Local package (stdio)](#local-package-stdio).
-
-[Connect your client](#connect-in-one-step) · [What you can do](#what-you-can-do) · [Example prompts](#example-prompts) · [FAQ](#faq) · [Hosted tools](#hosted-tools)
-
-</div>
+**On this page.** [Connect your client](#connect-in-one-step) · [What you can do](#what-you-can-do) · [Example prompts](#example-prompts) · [FAQ](#faq) · [Hosted tools](#hosted-tools)
 
 ## Connect in one step
 
@@ -214,7 +207,7 @@ Set up Taskade for me. Read and follow https://www.taskade.com/SKILL.md
 |---|---|
 | Claude Code | `claude plugin marketplace add taskade/mcp`, then `claude plugin install taskade@taskade`. Run `/mcp`, select **taskade** and sign in. |
 | Codex | `codex plugin marketplace add taskade/mcp`, then `codex plugin add taskade@taskade` |
-| GitHub Copilot CLI | `copilot plugin install taskade/mcp` |
+| GitHub Copilot CLI | `copilot plugin marketplace add taskade/mcp`, then `copilot plugin install taskade@taskade` |
 | Gemini CLI | `gemini extensions install https://github.com/taskade/mcp --ref main` |
 | Qwen Code | `qwen extensions install taskade/mcp:taskade --ref main`. Run `/mcp` to sign in. |
 | Devin | `devin plugins install taskade/mcp`. Sign in to Devin first with `devin auth login`. The plugin works in Devin CLI and Devin Desktop. Devin asks you to sign in to Taskade when it first uses the server. |

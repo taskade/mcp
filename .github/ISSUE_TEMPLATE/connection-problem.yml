@@ -22,7 +22,7 @@ body:
     id: client
     attributes:
       label: Client
-      description: For example Claude Code, Cursor, VS Code, Codex or ChatGPT, with the version
+      description: For example Claude Code, Grok Build (formerly Cursor), VS Code, Codex or ChatGPT, with the version
     validations:
       required: true
   - type: dropdown

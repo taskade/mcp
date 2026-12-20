@@ -1,7 +1,7 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "Taskade MCP",
-  "description": "Connect AI agents and MCP clients (Claude, ChatGPT, Cursor, VS Code, Codex and more) to Taskade: projects, tasks, custom fields, AI agents, automations, Taskade Genesis apps and app kits. The hosted MCP server is at https://www.taskade.com/mcp. This repository holds the local stdio package @taskade/mcp-server, the agent plugin and its skills, and @taskade/mcp-openapi-codegen.",
+  "description": "Connect Claude, ChatGPT, Codex, Grok Build (formerly Cursor), VS Code and other MCP clients to Taskade: projects, tasks, custom fields, AI agents, automations, Taskade Genesis apps and app kits. The hosted MCP server is at https://www.taskade.com/mcp. This repository holds the local stdio package @taskade/mcp-server, the agent plugin and its skills, and @taskade/mcp-openapi-codegen.",
   "folders": ["packages/server", "packages/openapi-codegen", "examples"],
   "rules": [
     "Connect to the hosted server at https://www.taskade.com/mcp (Streamable HTTP). It signs in with OAuth. A client with no OAuth sends a personal access token in the Authorization: Bearer header.",
