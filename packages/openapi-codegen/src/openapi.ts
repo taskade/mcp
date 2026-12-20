@@ -166,12 +166,6 @@ export const convertOpenApiSchemaToJsonSchema = (
     // Handle nullable
     if (schema.nullable) {
       if (jsonSchema.allOf) {
-        if (
-          jsonSchema.allOf.length > 0 &&
-          jsonSchema.allOf.every((member) => hasNullBranch([member]))
-        ) {
-          return jsonSchema;
-        }
         const { description, default: defaultValue, examples, ...base } = jsonSchema;
         const nullableAllOf: IJsonSchema = {};
         if (description !== undefined) {
@@ -253,8 +247,43 @@ const appendNullType = (type: NonNullable<IJsonSchema['type']>): IJsonSchema['ty
  * branch, but are simultaneously required. We resolve this by distributing the
  * other members into each branch so each branch knows about every sibling key.
  */
+const ANNOTATION_KEYS = new Set([
+  'description',
+  'title',
+  '$comment',
+  'examples',
+  'default',
+  'deprecated',
+  'readOnly',
+  'writeOnly',
+]);
+
+const isAnnotationOnlySchema = (schema: IJsonSchema): boolean => {
+  const keys = Object.keys(schema);
+  return keys.length > 0 && keys.every((key) => ANNOTATION_KEYS.has(key));
+};
+
+const canSafelyMergeSingleMember = (member: IJsonSchema, outer: IJsonSchema): boolean => {
+  for (const key of Object.keys(outer)) {
+    if (ANNOTATION_KEYS.has(key)) {
+      continue;
+    }
+    if (Object.prototype.hasOwnProperty.call(member, key)) {
+      const memberVal = (member as Record<string, unknown>)[key];
+      const outerVal = (outer as Record<string, unknown>)[key];
+      if (!Object.is(memberVal, outerVal)) {
+        return false;
+      }
+    }
+  }
+  return true;
+};
+
+const isNullableObjectType = (type: IJsonSchema['type']): boolean =>
+  Array.isArray(type) && type.length === 2 && type.includes('object') && type.includes('null');
+
 const isObjectLikeSchema = (schema: IJsonSchema): boolean => {
-  if (schema.type === 'object') {
+  if (schema.type === 'object' || isNullableObjectType(schema.type)) {
     return true;
   }
   if (schema.type !== undefined) {
@@ -353,15 +382,29 @@ export const normalizeAllOf = (schema: IJsonSchema, ancestors = new Set<object>(
   if (
     nonEmptyMembers.length === 1 &&
     !isObjectLikeSchema(nonEmptyMembers[0]) &&
-    !isObjectLikeSchema(outer)
+    !isObjectLikeSchema(outer) &&
+    canSafelyMergeSingleMember(nonEmptyMembers[0], outer)
   ) {
     return { ...nonEmptyMembers[0], ...outer };
   }
 
-  if (nonEmptyMembers.every(isObjectLikeSchema)) {
-    const toMerge = isObjectLikeSchema(outer) ? [outer, ...nonEmptyMembers] : nonEmptyMembers;
+  const annotationMembers = nonEmptyMembers.filter(isAnnotationOnlySchema);
+  const schemaMembers = nonEmptyMembers.filter((m) => !isAnnotationOnlySchema(m));
+
+  if (schemaMembers.length === 0) {
+    const mergedAnnotations = Object.assign({}, ...annotationMembers);
+    return { ...mergedAnnotations, ...outer };
+  }
+
+  if (
+    schemaMembers.every(isObjectLikeSchema) &&
+    (outer.type === undefined || isObjectLikeSchema(outer))
+  ) {
+    const toMerge = isObjectLikeSchema(outer) ? [outer, ...schemaMembers] : schemaMembers;
     const merged = mergeObjectSchemas(toMerge);
-    return { ...outer, ...merged };
+    const mergedAnnotations =
+      annotationMembers.length > 0 ? Object.assign({}, ...annotationMembers) : {};
+    return { ...mergedAnnotations, ...outer, ...merged };
   }
 
   return next;
@@ -371,7 +414,10 @@ const mergeObjectSchemas = (schemas: IJsonSchema[]): IJsonSchema => {
   const properties: Record<string, IJsonSchema> = {};
   const required = new Set<string>();
   let additionalProperties: IJsonSchema['additionalProperties'] | undefined;
-  let type: IJsonSchema['type'] = 'object';
+  const allMembersAllowNull =
+    schemas.some((s) => isNullableObjectType(s.type)) &&
+    schemas.every((s) => s.type === undefined || isNullableObjectType(s.type));
+  const type: IJsonSchema['type'] = allMembersAllowNull ? ['object', 'null'] : 'object';
 
   for (const s of schemas) {
     if (s.properties) {
@@ -389,9 +435,6 @@ const mergeObjectSchemas = (schemas: IJsonSchema[]): IJsonSchema => {
       } else {
         additionalProperties = s.additionalProperties;
       }
-    }
-    if (s.type && s.type !== 'object') {
-      type = s.type;
     }
   }
 

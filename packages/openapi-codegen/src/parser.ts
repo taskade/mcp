@@ -134,13 +134,26 @@ export const parseOpenApi = (
             // v2's promptAgent). Accept an object type whether scalar or in a nullable union.
             const isObjectSchema = (s: IJsonSchema) =>
               Array.isArray(s.type) ? s.type.includes('object') : s.type === 'object';
-            const nullableAllOfObjectBranch =
-              Array.isArray(bodySchema.anyOf) && bodySchema.anyOf.length === 2
-                ? bodySchema.anyOf.find(
-                    (branch): branch is IJsonSchema =>
-                      typeof branch === 'object' && branch != null && branch.type !== 'null',
-                  )
+            const isNullOnlyBranch = (branch: unknown): branch is IJsonSchema =>
+              typeof branch === 'object' &&
+              branch != null &&
+              (branch as IJsonSchema).type === 'null' &&
+              Object.keys(branch as Record<string, unknown>).every(
+                (key) => key === 'type' || key === 'description' || key === 'title',
+              );
+            const nullableAllOfObjectBranch = (() => {
+              if (!Array.isArray(bodySchema.anyOf) || bodySchema.anyOf.length !== 2) {
+                return undefined;
+              }
+              const nullBranches = bodySchema.anyOf.filter(isNullOnlyBranch);
+              const nonNullBranches = bodySchema.anyOf.filter(
+                (branch): branch is IJsonSchema =>
+                  typeof branch === 'object' && branch != null && !isNullOnlyBranch(branch),
+              );
+              return nullBranches.length === 1 && nonNullBranches.length === 1
+                ? nonNullBranches[0]
                 : undefined;
+            })();
             const resolvedObjectBody = isObjectSchema(bodySchema)
               ? bodySchema
               : nullableAllOfObjectBranch && isObjectSchema(nullableAllOfObjectBranch)

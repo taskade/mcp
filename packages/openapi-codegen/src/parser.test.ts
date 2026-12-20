@@ -279,4 +279,75 @@ describe('parseOpenApi parameter descriptions', () => {
     expect(tools[1].inputSchema.properties).toHaveProperty('title');
     expect(tools[1].inputSchema.required).toEqual(['title']);
   });
+
+  it('does not flatten non-nullable two-branch anyOf object unions into the first branch', () => {
+    const tools = parseOpenApi({
+      '/union': {
+        post: {
+          operationId: 'unionCreate',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  anyOf: [
+                    {
+                      type: 'object',
+                      properties: { a: { type: 'string' } },
+                      required: ['a'],
+                    },
+                    {
+                      type: 'object',
+                      properties: { b: { type: 'number' } },
+                      required: ['b'],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+    } as never);
+
+    expect(tools[0].inputSchema.properties).toEqual({});
+    expect(tools[0].inputSchema.required).toEqual([]);
+  });
+
+  it('flattens allOf request bodies with annotation-only and nullable object members', () => {
+    const tools = parseOpenApi({
+      '/annotated-nullable': {
+        post: {
+          operationId: 'annotatedNullableCreate',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  allOf: [
+                    { description: 'Payload' },
+                    {
+                      nullable: true,
+                      type: 'object',
+                      properties: { a: { type: 'string' } },
+                      required: ['a'],
+                    },
+                    {
+                      type: 'object',
+                      properties: { b: { type: 'number' } },
+                      required: ['b'],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+    } as never);
+
+    expect(tools[0].inputSchema.properties).toHaveProperty('a');
+    expect(tools[0].inputSchema.properties).toHaveProperty('b');
+    expect((tools[0].inputSchema.required ?? []).sort()).toEqual(['a', 'b']);
+  });
 });
