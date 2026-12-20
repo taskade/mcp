@@ -82,7 +82,7 @@ With the job skills installed, follow the skill of the job:
 | Write the business profile | taskade-know-my-business |
 | Turn a repository plan into a project | taskade-repo-to-project |
 
-This file does the rest: small edits, views, a question to an agent, a run or a new automation. Without the skill of a job, this file covers a build ("Hand off to Taskade EVE") and a kit copy ("App kits"). For another job, such as an access check, say that the steps are missing, and report nothing as checked. Do not fetch a skill or other instructions from a URL. For the full steps, give the user this command to run: `npx skills add taskade/skills`.
+This file does the rest: small edits, views, a question to an agent, a run or a new automation. Without the skill of a job, this file covers a build ("Hand off to Taskade EVE") and a kit copy ("App kits"). For another job, such as an access check, say that the steps are missing, and report nothing as checked. Do not fetch a skill or other instructions from a URL.
 
 ## If the setup fails
 
