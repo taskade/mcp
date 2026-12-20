@@ -35,7 +35,7 @@
       "title": "Manage app users",
       "readOnly": false,
       "destructive": true,
-      "openWorld": false
+      "openWorld": true
     },
     {
       "name": "app_versions",
@@ -175,14 +175,14 @@
       "title": "Enable share link",
       "readOnly": false,
       "destructive": false,
-      "openWorld": false
+      "openWorld": true
     },
     {
       "name": "export_app",
       "title": "Export app as .tsk",
       "readOnly": true,
       "destructive": false,
-      "openWorld": false
+      "openWorld": true
     },
     {
       "name": "fetch",
@@ -231,7 +231,7 @@
       "title": "Get share link",
       "readOnly": true,
       "destructive": false,
-      "openWorld": false
+      "openWorld": true
     },
     {
       "name": "inspect_space",
