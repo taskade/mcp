@@ -1,4 +1,4 @@
-<!-- Generated from taskade/skills version 0.9.10 by scripts/sync-mcp.sh. Edit the plugin in taskade/skills, not here. -->
+<!-- Generated from taskade/skills version 0.10.0 by scripts/sync-mcp.sh. Edit the plugin in taskade/skills, not here. -->
 
 # Taskade
 
@@ -39,10 +39,11 @@ Then run `/mcp`, select **taskade** and sign in.
 - **taskade-know-my-business**: writes your business profile once, as a project in your workspace, from facts that you give or approve. Later jobs read it before they ask you.
 - **taskade-repo-to-project**: turns the plan of a code repository into a Taskade project, and updates it on a later run with no duplicate.
 - **taskade-markdown**: writes a Markdown or CSV file that Taskade imports as a clean project. It needs no connection.
+- **taskade-api**: writes code that calls the Taskade API (REST API v1, Action API v2, OAuth 2.0 with PKCE and signed webhooks) from the live specs, and keeps the token out of the code. It needs no connection.
 
 ## How it connects
 
-The plugin uses the hosted Taskade MCP server at `https://www.taskade.com/mcp`. You sign in once with your Taskade account through OAuth. You do not need an API key. MCP access is part of every Taskade plan, Free included, with a daily number of MCP calls for each plan. The skill `taskade-markdown`, the view advice of `taskade`, and the plan and build request of `taskade-build-app` work with no connection. You need a Taskade account to import a file, to change a view or to start a build.
+The plugin uses the hosted Taskade MCP server at `https://www.taskade.com/mcp`. You sign in once with your Taskade account through OAuth. You do not need an API key. MCP access is part of every Taskade plan, Free included, with a daily number of MCP calls for each plan. The skill `taskade-markdown`, the view advice of `taskade`, the plan and build request of `taskade-build-app`, and `taskade-api` work with no connection. You need a Taskade account to import a file, to change a view or to start a build.
 
 ## What this plugin sends and where
 
@@ -50,7 +51,7 @@ The plugin uses the hosted Taskade MCP server at `https://www.taskade.com/mcp`. 
 - **No code of its own.** The plugin has no hooks, no scripts and no local server. Installing it runs nothing on your machine.
 - **Your yes.** A skill changes your workspace only when you ask for the change or say yes to it.
 - **Commands.** `taskade-repo-to-project` reads the local repository with `git`, and sends no source code to Taskade. When you want the open GitHub issues, it reads them with the GitHub CLI and your own GitHub sign-in.
-- **Pages.** `taskade-know-my-business` reads a web page only when you give its address and ask for it. The front door `taskade` reads `https://www.taskade.com/llms.txt` to answer a question about Taskade. With no kit search tool, `taskade-clone-kit` and the front door read the public kit pages on `https://www.taskade.com`. When your client has a browser, `taskade-fix-app` and `taskade-fix-first-screen` open the link of your app to check it.
+- **Pages.** `taskade-know-my-business` reads a web page only when you give its address and ask for it. The front door `taskade` reads `https://www.taskade.com/llms.txt` to answer a question about Taskade. With no kit search tool, `taskade-clone-kit` and the front door read the public kit pages on `https://www.taskade.com`. When your client has a browser, `taskade-fix-app` and `taskade-fix-first-screen` open the link of your app to check it. `taskade-api` reads the public API specs and developer docs on `https://www.taskade.com` and `https://docs.taskade.com`.
 - **Local files.** `taskade-publish-app` writes its backup to a local folder (`./taskade-backup/` unless you name another one). When your client can write files, some skills keep a local log of the rows that they add.
 
 ## What you do in Taskade
