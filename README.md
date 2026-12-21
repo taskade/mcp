@@ -31,7 +31,9 @@ Set up Taskade for me. Read and follow https://www.taskade.com/SKILL.md
 - **App Kits:** find a kit, copy it into a workspace, and publish a version of your kit (`search_kits`, `clone_kit`, `publish_kit_version`)
 - **Workspaces:** list workspaces, folders, media and templates, and read the guides of Taskade (`list_spaces`, `learn_taskade`)
 
-**Docs and links.** [Taskade MCP](https://www.taskade.com/mcp) · [MCP docs](https://www.taskade.com/docs/mcp?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Developer docs](https://docs.taskade.com) ([open source](https://github.com/taskade/docs)) · [Agent skills](https://github.com/taskade/skills) · MCP Registry: [`io.github.taskade/mcp-server`](https://registry.modelcontextprotocol.io/?q=io.github.taskade%2Fmcp-server)
+**Docs and links.** [Taskade MCP](https://www.taskade.com/mcp) · [MCP docs](https://www.taskade.com/docs/mcp?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp) · [Developer docs](https://docs.taskade.com) ([open source](https://github.com/taskade/docs)) · [Agent skills](https://github.com/taskade/skills)
+
+**Find it in.** [Official MCP Registry](https://registry.modelcontextprotocol.io/?q=io.github.taskade%2Fmcp-server) (`io.github.taskade/mcp-server`) · [GitHub MCP Registry](https://github.com/mcp/taskade/mcp-server) · [Glama](https://glama.ai/mcp/servers/taskade/mcp) · [MCP.so](https://mcp.so/servers/mcp-taskade) · [Cursor Marketplace](https://cursor.com/marketplace/cursor/taskade) · [Gemini CLI extensions](https://geminicli.com/extensions/) · [npm](https://www.npmjs.com/package/@taskade/mcp-server)
 
 **For agents.** [`SKILL.md`](https://www.taskade.com/SKILL.md) · [Tool list (JSON)](https://www.taskade.com/.well-known/mcp/tools.json) · [Server card (JSON)](https://www.taskade.com/.well-known/mcp/server-card.json) · [`llms.txt`](https://www.taskade.com/llms.txt)
 
@@ -1289,10 +1291,13 @@ Help us improve MCP tools, OpenAPI workflows, and agent capabilities.
 ## Listed in
 
 - [Official MCP Registry](https://registry.modelcontextprotocol.io/?q=io.github.taskade%2Fmcp-server): `io.github.taskade/mcp-server`, with the hosted server and the npm package
+- [GitHub MCP Registry](https://github.com/mcp/taskade/mcp-server): the server list that the MCP page of VS Code opens
 - [npm](https://www.npmjs.com/package/@taskade/mcp-server): `@taskade/mcp-server`
 - [Glama](https://glama.ai/mcp/servers/taskade/mcp)
 - [MCP.so](https://mcp.so/servers/mcp-taskade)
+- [Cursor Marketplace](https://cursor.com/marketplace/cursor/taskade): the `taskade` plugin for Grok Build (formerly Cursor)
 - [Gemini CLI extensions gallery](https://geminicli.com/extensions/): the `taskade` extension of this repository
+- [Context7](https://context7.com/taskade/mcp): the docs of this repository for coding agents
 
 ---
 
