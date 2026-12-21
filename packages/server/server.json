@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.taskade/mcp-server",
   "title": "Taskade MCP",
-  "description": "Taskade projects, tasks and AI agents. Hosted OAuth server or local stdio package.",
+  "description": "Taskade projects, tasks, AI agents, automations and apps. Hosted OAuth server or local npm package.",
   "websiteUrl": "https://www.taskade.com/mcp",
   "icons": [
     {

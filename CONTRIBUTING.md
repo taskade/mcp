@@ -36,9 +36,28 @@ The section "Hosted tools" of `README.md` lists the tools of the hosted server `
 - `yarn hosted-tools:sync` fetches the public tool list file `https://www.taskade.com/.well-known/mcp/tools.json`, writes the snapshot, and writes the table from it. The table keeps its rows and its text. A new tool goes to the row "Other". When the file does not answer 200 with the expected shape, the script changes nothing.
 - Until that file is available, edit the snapshot and the table by hand, then run `yarn hosted-tools:check`. Keep the tools of the snapshot sorted by name, and set `count` to the number of tools.
 
+## MCP Registry entry
+
+`packages/server/server.json` is the entry of `io.github.taskade/mcp-server` in the official MCP Registry. The workflow `publish-mcp-registry.yml` publishes it when a release pushes a `@taskade/mcp-server@<version>` tag.
+
+- The `version` in the committed `server.json` is not the published version. The workflow writes the version of `packages/server/package.json` into the file before it publishes. The published version is at `https://registry.modelcontextprotocol.io/v0.1/servers/io.github.taskade%2Fmcp-server/versions/latest`.
+- A change to the `title`, the `description` or the `remotes` of `server.json` reaches the registry with the next release of `@taskade/mcp-server`.
+- The registry accepts a `description` of 100 characters at most.
+
+## API spec snapshots
+
+`packages/server/taskade-public.yaml` (REST API v1) and `packages/server/taskade-public.v2.json` (Action API v2) are snapshots of the public Taskade API specs. `yarn build` generates the legacy tools from them, in `packages/server/src/tools.generated.ts` and `packages/server/src/tools.v2.generated.ts`. A snapshot can be older than the live spec. For the current API, read the live spec: `https://www.taskade.com/api/documentation/v1/json` or `https://www.taskade.com/api/documentation/v2/json`.
+
+To refresh a snapshot:
+
+1. Run `yarn workspace @taskade/mcp-server fetch:openapi` (v1) or `yarn workspace @taskade/mcp-server fetch:openapi:v2` (v2).
+2. Run `yarn build`, then `yarn test`.
+3. Read the diff of the generated files. A change there is a change to the legacy tools.
+4. Commit the snapshot and the generated files together, and add a changeset.
+
 ## Pull requests
 
-We uses Cchangesets to track and publish new releases.
+We use Changesets to track and publish new releases.
 
 Therefore, when you submit a change that affects functionality (ie: fixes a bug or adds a new feature) to one of the packages (in the `/packages/` folder), then you will need to create a new Changeset by running the following command:
 
