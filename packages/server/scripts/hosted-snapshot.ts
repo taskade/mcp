@@ -122,6 +122,18 @@ export const findPrivateText = (value: unknown, place = 'snapshot'): string[] =>
   return problems;
 };
 
+// Returns the snapshot of lists that hold no private text. The scan comes before toSnapshot,
+// because an error of toSnapshot can name an item.
+export const toPublicSnapshot = (lists: Record<ListName, unknown>): HostedSnapshot => {
+  const problems = findPrivateText(lists);
+  if (problems.length > 0) {
+    throw new Error(
+      `The lists hold text that is not for a public package:\n${problems.map((problem) => `- ${problem}`).join('\n')}`,
+    );
+  }
+  return toSnapshot(lists);
+};
+
 // Sends one request for each list. A list with a second page stops the script, because the
 // snapshot must hold each list in full.
 export const readHostedLists = async (transport: Transport): Promise<Record<ListName, unknown>> => {
@@ -156,14 +168,7 @@ const sync = async () => {
   let text: string;
   try {
     const transport = hostedServerTransport(new URL(HOSTED_MCP_URL), token);
-    const snapshot = toSnapshot(await readHostedLists(transport));
-    const problems = findPrivateText(snapshot);
-    if (problems.length > 0) {
-      throw new Error(
-        `The lists hold text that is not for a public package:\n${problems.map((problem) => `- ${problem}`).join('\n')}`,
-      );
-    }
-    text = formatSnapshot(snapshot);
+    text = formatSnapshot(toPublicSnapshot(await readHostedLists(transport)));
     if (text.includes(token)) {
       throw new Error('The lists hold the token.');
     }

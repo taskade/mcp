@@ -11,6 +11,7 @@ import {
   readHostedLists,
   snapshotPath,
   sortKeys,
+  toPublicSnapshot,
   toSnapshot,
 } from './hosted-snapshot';
 import { type Snapshot as HostedTools, snapshotPath as hostedToolsPath } from './hosted-tools';
@@ -119,6 +120,32 @@ describe('findPrivateText with a private key name', () => {
       'snapshot (a key): text in the shape of a token or of an account id.',
       'snapshot.<key>.owner: an email address.',
     ]);
+  });
+});
+
+describe('toPublicSnapshot', () => {
+  it('returns the snapshot of lists with no private text', () => {
+    expect(toPublicSnapshot(LISTS)).toEqual(toSnapshot(LISTS));
+  });
+
+  it('scans the lists first, so an error does not name an item with private text', () => {
+    const uri = 'taskade://space/Yufy8LmE4kAbCdEf';
+    const lists = { ...LISTS, resources: [{ uri }, { uri }] };
+    // toSnapshot names the URI that the list holds two times.
+    expect(() => toSnapshot(lists)).toThrow(uri);
+
+    const error = (() => {
+      try {
+        return toPublicSnapshot(lists);
+      } catch (e) {
+        return e as Error;
+      }
+    })();
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain(
+      '- snapshot.resources[0].uri: text in the shape of a token or of an account id.',
+    );
+    expect((error as Error).message).not.toContain('Yufy8');
   });
 });
 
