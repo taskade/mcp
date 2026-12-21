@@ -100,8 +100,10 @@ async function main() {
   let url;
   let server;
   try {
-    const accessToken = validateAccessToken(process.env.TASKADE_API_KEY, throwTokenError);
+    // The address comes first. An address that is not permitted stops the package, also when
+    // the token has a problem.
     url = hostedServerUrl(process.env.TASKADE_MCP_URL);
+    const accessToken = validateAccessToken(process.env.TASKADE_API_KEY, throwTokenError);
     server = await createProxyServer(hostedServerTransport(url, accessToken));
   } catch (error) {
     // No token that the hosted server accepts: the message goes to stderr once, and the package

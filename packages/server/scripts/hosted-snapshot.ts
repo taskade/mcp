@@ -98,10 +98,12 @@ export const findPrivateText = (value: unknown, place = 'snapshot'): string[] =>
     return value.flatMap((item, index) => findPrivateText(item, `${place}[${index}]`));
   }
   if (value != null && typeof value === 'object') {
-    return Object.entries(value).flatMap(([key, item]) => [
-      ...findPrivateText(key, `${place} (a key)`),
-      ...findPrivateText(item, `${place}.${key}`),
-    ]);
+    return Object.entries(value).flatMap(([key, item]) => {
+      const problems = findPrivateText(key, `${place} (a key)`);
+      // A key with a problem does not go into the place of its value.
+      const name = problems.length > 0 ? '<key>' : key;
+      return [...problems, ...findPrivateText(item, `${place}.${name}`)];
+    });
   }
   if (typeof value !== 'string') {
     return [];

@@ -113,6 +113,15 @@ describe('findPrivateText', () => {
   });
 });
 
+describe('findPrivateText with a private key name', () => {
+  it('does not name the key in the place of a value under it', () => {
+    expect(findPrivateText({ Yufy8LmE4kAbCdEf: { owner: 'person@example.com' } })).toEqual([
+      'snapshot (a key): text in the shape of a token or of an account id.',
+      'snapshot.<key>.owner: an email address.',
+    ]);
+  });
+});
+
 describe('readHostedLists', () => {
   const serve = async (answer: (method: string) => object) => {
     const methods: string[] = [];

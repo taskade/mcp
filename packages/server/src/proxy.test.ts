@@ -564,11 +564,16 @@ describe('the command line entry point', () => {
         });
         let stdout = '';
         let stderr = '';
-        // A result holds the id at its end, and an error holds it before the error.
-        const lastAnswer = new RegExp(`"id":${2 + more.length}[,}]`);
+        // The answers can come in another order than the requests, so stdin stays open until
+        // each request has its answer. A result holds the id at its end, and an error holds it
+        // before the error.
+        const answers = Array.from(
+          { length: 2 + more.length },
+          (_, index) => new RegExp(`"id":${index + 1}[,}]`),
+        );
         child.stdout.on('data', (chunk) => {
           stdout += chunk;
-          if (lastAnswer.test(stdout)) {
+          if (answers.every((pattern) => pattern.test(stdout))) {
             child.stdin.end();
           }
         });
@@ -771,6 +776,30 @@ describe('the command line entry point', () => {
       expectSnapshotSession(run, text);
       // The message goes to stderr one time, at the start.
       expect(run.stderr.split(text)).toHaveLength(2);
+      expect(mock.headers).toHaveLength(0);
+    },
+    30_000,
+  );
+
+  it.each([
+    { token: 'no key', key: undefined },
+    { token: 'a key that the hosted server refuses', key: 'wrong-token-0123456789' },
+  ])(
+    'stops for an address that is not permitted, and serves no snapshot list, with $token',
+    async ({ key }) => {
+      mock.headers.length = 0;
+      const { code, stdout, stderr } = await runCli([], {
+        ...(key == null ? {} : { TASKADE_API_KEY: key }),
+        TASKADE_MCP_URL: 'https://example.com/mcp',
+      });
+
+      expect(code).toBe(1);
+      expect(initializeError(stdout)).toContain('TASKADE_MCP_URL must be on');
+      expect(stderr).toContain('TASKADE_MCP_URL must be on');
+      expect(stderr).not.toContain('without a valid token');
+      for (const line of stdout.trim().split('\n')) {
+        expect(JSON.parse(line)).not.toHaveProperty('result');
+      }
       expect(mock.headers).toHaveLength(0);
     },
     30_000,
