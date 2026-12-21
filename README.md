@@ -700,12 +700,14 @@ Clients (read only):
 | A tool returns "permission denied" | Your role in that workspace or project does not allow the action. | Ask a workspace owner for access. |
 | The OAuth sign-in starts again and again | The browser is signed in to another Taskade account, or the stored credential is old. | Sign in to the right Taskade account in your browser. Remove the Taskade server from the client, then add it again. |
 | Claude shows "Authorization with the MCP server failed" | The connector sign-in failed. | Remove the connector, add it again, and sign in to the correct Taskade account. |
-| The local package stops with `TASKADE_API_KEY environment variable is not set.` or `TASKADE_API_KEY appears to be invalid (too short).` | The client did not pass a token to the local package. | Create a token in [Settings > API](https://www.taskade.com/settings/api), and set `TASKADE_API_KEY` in the `env` block of the client config. |
-| The local package stops with `The Taskade MCP server refused TASKADE_API_KEY (HTTP 401).` | By default, the local package forwards to the hosted server, and the hosted server refused the token. The token is wrong or revoked. The plan does not cause a 401. A token of a Free account signs in too. | Create a new token in [Settings > API](https://www.taskade.com/settings/api), and update `TASKADE_API_KEY`. |
+| Each tool call of the local package returns `TASKADE_API_KEY environment variable is not set.` or `TASKADE_API_KEY appears to be invalid (too short).` In legacy mode, the package stops with this message. | The client did not pass a token to the local package. | Create a token in [Settings > API](https://www.taskade.com/settings/api), and set `TASKADE_API_KEY` in the `env` block of the client config. Then restart the server from your client. |
+| Each tool call of the local package returns `The Taskade MCP server refused TASKADE_API_KEY (HTTP 401).` | By default, the local package forwards to the hosted server, and the hosted server refused the token. The token is wrong or revoked. The plan does not cause a 401. A token of a Free account signs in too. | Create a new token in [Settings > API](https://www.taskade.com/settings/api), and update `TASKADE_API_KEY`. Then restart the server from your client. |
 | The local package stops with `The local package cannot reach the Taskade MCP server` | In the default mode, the package connects to the hosted server when it starts. The network is down, or the server answered with an HTTP error. | Check the network, then restart the server from your client. Legacy mode (`--legacy`) starts without the hosted server. |
-| The local package stops with `TASKADE_API_KEY holds a control character` | The package removes the spaces, tabs and line breaks around the token. A control character is still in the token, for example a line break inside it, often from a copy and paste. | Copy the token again, and paste it on one line. |
+| Each tool call of the local package returns `TASKADE_API_KEY holds a control character` | The package removes the spaces, tabs and line breaks around the token. A control character is still in the token, for example a line break inside it, often from a copy and paste. | Copy the token again, and paste it on one line. Then restart the server from your client. |
 
-When the local package stops at its start in the default mode, it sends the message as the error of the `initialize` request, and writes it to stderr. This includes a missing or short token. In legacy mode, the message goes only to stderr, as in version 0.2. Many clients show only a failed state. The full message is then in the server log of the client, for example the MCP log of Claude Desktop or the Output panel of VS Code.
+In the default mode, a token problem does not stop the local package. A token problem is a missing token, a short token, a control character in the token, or a token that the hosted server refused (401). The package writes the message to stderr one time. It then lists the hosted tools, prompts and resources from a copy that it holds. Each tool call returns the message, and the instructions of the server hold it too, so the model can tell you what to correct. No call reaches Taskade until you set a valid token and restart the server.
+
+When the local package cannot reach the hosted server at its start in the default mode, it stops. It sends the message as the error of the `initialize` request, and writes it to stderr. In legacy mode, a start failure goes only to stderr, as in version 0.2. Many clients show only a failed state. The full message is then in the server log of the client, for example the MCP log of Claude Desktop or the Output panel of VS Code.
 
 The full list of tool errors is in [Troubleshooting](https://www.taskade.com/docs/mcp/hosted-mcp#troubleshooting) of the hosted guide.
 
@@ -723,7 +725,7 @@ For a check in a terminal, the CLI mode prints the tool list as JSON and exits:
 npx @modelcontextprotocol/inspector --cli -e TASKADE_API_KEY=your-api-key-here --method tools/list -- npx -y @taskade/mcp-server
 ```
 
-By default, the package connects to the hosted server when it starts. A wrong token stops it with the 401 message in [Failures and fixes](#failures-and-fixes). With `--legacy` after `@taskade/mcp-server`, the tool list does not call the Taskade API. To test the token in legacy mode, call a tool such as `workspacesGet`. The Inspector stores the `-e` values in the keychain of your system, or in a file when no keychain is available. See its README.
+By default, the package connects to the hosted server when it starts. With a wrong token, it lists the hosted tools from its copy, and each call returns the 401 message in [Failures and fixes](#failures-and-fixes). So the tool list does not prove that the token works. To test the token, call a tool such as `list_spaces`. With `--legacy` after `@taskade/mcp-server`, the tool list does not call the Taskade API. To test the token in legacy mode, call a tool such as `workspacesGet`. The Inspector stores the `-e` values in the keychain of your system, or in a file when no keychain is available. See its README.
 
 If the problem continues, open an [issue](https://github.com/taskade/mcp/issues) or email [support@taskade.com](mailto:support@taskade.com).
 
@@ -743,6 +745,8 @@ The package has two modes:
 Use legacy mode when you need a REST API v1 operation that the hosted server does not expose. Examples are generate an agent from a prompt, delete media, and the legacy webhook subscription tools (`subscribeWebhook`, `unsubscribeWebhook`). Legacy mode stays for one major version. Then it goes away.
 
 At each start in the default mode, the package writes one line about `--legacy` to stderr. It also adds one sentence about `--legacy` after the instructions of the hosted server, so the model can tell you about legacy mode.
+
+Without a valid token, the default mode still starts. The package lists the hosted tools, prompts and resources from a copy that it holds, and each call returns a token error. A directory can thus read the tool list with no Taskade account. See [Failures and fixes](#failures-and-fixes).
 
 What the default mode passes through, and what it does not:
 

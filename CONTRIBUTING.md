@@ -36,6 +36,14 @@ The section "Hosted tools" of `README.md` lists the tools of the hosted server `
 - `yarn hosted-tools:sync` fetches the public tool list file `https://www.taskade.com/.well-known/mcp/tools.json`, writes the snapshot, and writes the table from it. The table keeps its rows and its text. A new tool goes to the row "Other". When the file does not answer 200 with the expected shape, the script changes nothing.
 - Until that file is available, edit the snapshot and the table by hand, then run `yarn hosted-tools:check`. Keep the tools of the snapshot sorted by name, and set `count` to the number of tools.
 
+## Hosted list snapshot
+
+`packages/server/src/hosted-snapshot.json` is a copy of the `tools/list`, `prompts/list` and `resources/list` answers of the hosted server. The build puts it into `bin/cli.mjs`. In the default mode, the package serves these lists when it has no token that the hosted server accepts. With a valid token, the package does not use the file.
+
+- `yarn hosted-snapshot:sync` reads the three lists from the hosted server and writes the file. It needs a personal access token in `TASKADE_API_KEY`, and sends one request for each list. The lists are the same for every account and every plan. The script writes the token nowhere. It sorts the keys of each object, and it keeps the order of each list.
+- The script changes nothing when a list holds an email address, a URL on a host other than `www.taskade.com` and `json-schema.org`, or text in the shape of a token or of an account id. Read the diff before you commit it, because the file goes into the public npm package.
+- `yarn test` fails when the tools of the file and of `hosted-tools.json` do not have the same names, titles and hints. It uses no network and no token. When it fails after `yarn hosted-tools:sync`, run `yarn hosted-snapshot:sync`, and add a changeset.
+
 ## MCP Registry entry
 
 `packages/server/server.json` is the entry of `io.github.taskade/mcp-server` in the official MCP Registry. The workflow `publish-mcp-registry.yml` publishes it when a release pushes a `@taskade/mcp-server@<version>` tag.

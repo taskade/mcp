@@ -5,10 +5,12 @@ import { ErrorCode, isJSONRPCRequest } from '@modelcontextprotocol/sdk/types.js'
 
 import {
   createProxyServer,
+  createSnapshotServer,
   hostedServerTransport,
   hostedServerUrl,
   isLegacyMode,
   LEGACY_NOTE,
+  TokenError,
 } from './proxy';
 import { TaskadeMCPServer } from './server';
 
@@ -75,8 +77,8 @@ function withoutKey(text: string): string {
   return key && key.length >= MIN_KEY_LENGTH ? text.split(key).join('<TASKADE_API_KEY>') : text;
 }
 
-function throwError(message: string): never {
-  throw new Error(message);
+function throwTokenError(message: string): never {
+  throw new TokenError(message);
 }
 
 async function main() {
@@ -93,16 +95,31 @@ async function main() {
     return;
   }
 
-  // Default mode: forward the MCP session to the hosted server. Every failure before the
-  // stdio connection goes to stderr and to the initialize request of the client.
+  // Default mode: forward the MCP session to the hosted server.
   console.error(LEGACY_NOTE);
   let url;
   let server;
   try {
-    const accessToken = validateAccessToken(process.env.TASKADE_API_KEY, throwError);
+    // The address comes first. An address that is not permitted stops the package, also when
+    // the token has a problem.
     url = hostedServerUrl(process.env.TASKADE_MCP_URL);
+    const accessToken = validateAccessToken(process.env.TASKADE_API_KEY, throwTokenError);
     server = await createProxyServer(hostedServerTransport(url, accessToken));
   } catch (error) {
+    // No token that the hosted server accepts: the message goes to stderr once, and the package
+    // serves the lists of the snapshot. Each call returns the message.
+    if (error instanceof TokenError) {
+      const message = withoutKey(error.message);
+      console.error(message);
+      await createSnapshotServer(message).connect(new StdioServerTransport());
+      console.error(
+        'Taskade MCP Server running on stdio without a valid token. ' +
+          'It lists the hosted tools from a copy in the package, and each call returns the error above.',
+      );
+      return;
+    }
+    // Every other failure before the stdio connection goes to stderr and to the initialize
+    // request of the client.
     // The prefix marks a message of this package. The key is cut out of every message anyway,
     // so an error from another module with the same prefix cannot show it.
     const message =
