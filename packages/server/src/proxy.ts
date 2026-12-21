@@ -14,6 +14,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 
 import { version } from '../package.json';
+import hostedSnapshot from './hosted-snapshot.json';
 import { USER_AGENT } from './server';
 
 export const HOSTED_MCP_URL = 'https://www.taskade.com/mcp';
@@ -57,6 +58,10 @@ export function hostedServerUrl(value: string | undefined): URL {
     'ERROR: TASKADE_MCP_URL must be on https://www.taskade.com, or on 127.0.0.1, localhost or [::1] for a test.',
   );
 }
+
+// A problem with TASKADE_API_KEY at the start: no key, a key that cannot be a token, or a key
+// that the hosted server refused. The CLI then serves the snapshot lists with this message.
+export class TokenError extends Error {}
 
 // The hosted server answers 401 only for the token, never for the plan. Legacy mode needs the
 // same token, so this message does not name --legacy.
@@ -102,11 +107,11 @@ function forwardedError(error: unknown): Error {
 
 export function hostedServerTransport(url: URL, accessToken: string): Transport {
   // The CLI removes the whitespace around the key first. A control character that is still in
-  // the key (inside it, or a NUL at an edge) stops the package here. Node puts an invalid
-  // header value, with the key, into its error message, so this check comes first.
+  // the key (inside it, or a NUL at an edge) is a token problem. Node puts an invalid header
+  // value, with the key, into its error message, so this check comes before any request.
   const controlCharacter = [...accessToken].some((c) => c < ' ' || c === '\u007f');
   if (controlCharacter) {
-    throw new Error(
+    throw new TokenError(
       'ERROR: TASKADE_API_KEY holds a control character, for example a line break inside it. ' +
         'Copy the token again from https://www.taskade.com/settings/api.',
     );
@@ -116,6 +121,51 @@ export function hostedServerTransport(url: URL, accessToken: string): Transport 
       headers: { Authorization: `Bearer ${accessToken}`, 'User-Agent': USER_AGENT },
     },
   });
+}
+
+// The second paragraph of the instructions of the snapshot server, after the token message.
+export const SNAPSHOT_NOTE =
+  'The local package @taskade/mcp-server lists the tools, the prompts and the resources of the ' +
+  'hosted server from a copy that it holds. ' +
+  'Each call fails with the error above until the package starts with a valid TASKADE_API_KEY.';
+
+// Returns a server for the stdio client that sends no request to the hosted server. The CLI
+// starts it when the package has no token that the hosted server accepts. A directory scanner
+// starts the package with a placeholder token and reads the tool list, so the lists must not
+// need a token.
+// - `initialize` succeeds. Its instructions are `tokenMessage` and SNAPSHOT_NOTE, so the model
+//   can tell the user what to correct before the first call.
+// - `tools/list`, `prompts/list` and `resources/list` return the lists of hosted-snapshot.json.
+//   The snapshot holds no resource template, so that list is empty.
+// - `tools/call` returns `tokenMessage` as a tool error, because a client gives the text of a
+//   tool error to the model.
+// - Every other request fails with `tokenMessage`.
+export function createSnapshotServer(tokenMessage: string): Server {
+  const server = new Server(
+    { name: 'taskade', version },
+    {
+      capabilities: { tools: {}, prompts: {}, resources: {} },
+      instructions: `${tokenMessage.trim()}\n\n${SNAPSHOT_NOTE}`,
+    },
+  );
+  const { tools, prompts, resources } = hostedSnapshot;
+  server.fallbackRequestHandler = async ({ method }) => {
+    switch (method) {
+      case 'tools/list':
+        return { tools };
+      case 'prompts/list':
+        return { prompts };
+      case 'resources/list':
+        return { resources };
+      case 'resources/templates/list':
+        return { resourceTemplates: [] };
+      case 'tools/call':
+        return { isError: true, content: [{ type: 'text', text: tokenMessage }] };
+      default:
+        throw new Error(tokenMessage);
+    }
+  };
+  return server;
 }
 
 // Connects to the hosted server, then returns a server for the stdio client.
@@ -136,7 +186,7 @@ export async function createProxyServer(hostedTransport: Transport): Promise<Ser
     await upstream.connect(hostedTransport);
   } catch (error) {
     if (error instanceof StreamableHTTPError && error.code === 401) {
-      throw new Error(UNAUTHORIZED_MESSAGE);
+      throw new TokenError(UNAUTHORIZED_MESSAGE);
     }
     // An HTTP error answer, or a network failure ("fetch failed").
     if (error instanceof StreamableHTTPError || error instanceof TypeError) {

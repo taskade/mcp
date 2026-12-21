@@ -11,13 +11,17 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { ErrorCode, McpError, ResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import hostedSnapshot from './hosted-snapshot.json';
 import {
   createProxyServer,
+  createSnapshotServer,
   HOSTED_MCP_URL,
   hostedServerTransport,
   hostedServerUrl,
   isLegacyMode,
   LEGACY_NOTE,
+  SNAPSHOT_NOTE,
+  TokenError,
 } from './proxy';
 
 // A fake token. Tests never read TASKADE_API_KEY from the environment.
@@ -342,7 +346,8 @@ describe('the stdio proxy to the hosted server', () => {
       (e: unknown) => e,
     );
 
-    expect(error).toBeInstanceOf(Error);
+    // A TokenError makes the CLI serve the snapshot lists.
+    expect(error).toBeInstanceOf(TokenError);
     const message = (error as Error).message;
     expect(message).toContain('https://www.taskade.com/settings/api');
     expect(message).toContain('The token is wrong or revoked.');
@@ -373,6 +378,8 @@ describe('the stdio proxy to the hosted server', () => {
       (e: unknown) => e,
     );
 
+    // Not a token problem, so the CLI does not serve the snapshot lists.
+    expect(error).not.toBeInstanceOf(TokenError);
     const message = (error as Error).message;
     expect(message).toMatch(/^ERROR: The local package cannot reach the Taskade MCP server/);
     expect(message).toContain('--legacy');
@@ -385,6 +392,7 @@ describe('the stdio proxy to the hosted server', () => {
       .then(() => createProxyServer(hostedServerTransport(mock.url, KEY_WITH_LINE_BREAK)))
       .catch((e: unknown) => e);
 
+    expect(error).toBeInstanceOf(TokenError);
     const message = (error as Error).message;
     expect(message).toContain('TASKADE_API_KEY');
     expect(message).toContain('control character');
@@ -416,6 +424,72 @@ describe('the stdio proxy to the hosted server', () => {
     // The message goes to stderr once, and it does not name legacy mode.
     expect(stderr.filter((line) => line.includes('(HTTP 401)'))).toHaveLength(1);
     expect(stderr.join('\n')).not.toContain('--legacy');
+  });
+});
+
+// The server that the CLI starts when the package has no token that the hosted server accepts.
+describe('the snapshot server', () => {
+  const MESSAGE = 'ERROR: The test token is not valid.\n\nSet a valid token.\n';
+  let client: Client;
+
+  beforeEach(async () => {
+    client = await connectClient(createSnapshotServer(MESSAGE));
+  });
+
+  afterEach(async () => {
+    await client.close();
+  });
+
+  it('answers initialize with the token message in the instructions', () => {
+    expect(client.getInstructions()).toBe(
+      `ERROR: The test token is not valid.\n\nSet a valid token.\n\n${SNAPSHOT_NOTE}`,
+    );
+    expect(client.getServerCapabilities()).toEqual({ tools: {}, prompts: {}, resources: {} });
+    expect(client.getServerVersion()?.name).toBe('taskade');
+  });
+
+  it('lists the tools, the prompts and the resources of the snapshot', async () => {
+    // The typed client methods also check each list against the schemas of the MCP SDK.
+    const { tools, nextCursor } = await client.listTools();
+    expect(tools).toEqual(hostedSnapshot.tools);
+    expect(nextCursor).toBeUndefined();
+    expect(tools.length).toBeGreaterThan(0);
+    for (const tool of tools) {
+      expect(tool.description, tool.name).toEqual(expect.any(String));
+      expect(tool.inputSchema.type, tool.name).toBe('object');
+    }
+
+    const { prompts } = await client.listPrompts();
+    expect(prompts).toEqual(hostedSnapshot.prompts);
+    const { resources } = await client.listResources();
+    expect(resources).toEqual(hostedSnapshot.resources);
+    const { resourceTemplates } = await client.listResourceTemplates();
+    expect(resourceTemplates).toEqual([]);
+  });
+
+  it('returns the token message as the tool error of each call', async () => {
+    for (const name of [hostedSnapshot.tools[0].name, 'not_a_tool']) {
+      expect(await client.callTool({ name, arguments: {} })).toEqual({
+        isError: true,
+        content: [{ type: 'text', text: MESSAGE }],
+      });
+    }
+  });
+
+  it('fails every other request with the token message', async () => {
+    const failure = (request: Promise<unknown>) => request.catch((error: unknown) => error);
+
+    for (const error of [
+      await failure(client.getPrompt({ name: hostedSnapshot.prompts[0].name })),
+      await failure(client.readResource({ uri: hostedSnapshot.resources[0].uri })),
+      await failure(client.request({ method: 'completion/complete', params: {} }, ResultSchema)),
+    ]) {
+      expect(error).toBeInstanceOf(McpError);
+      expect((error as McpError).code).toBe(ErrorCode.InternalError);
+      expect((error as McpError).message).toContain('ERROR: The test token is not valid.');
+    }
+    // The server answers a ping itself, as the proxy does.
+    await expect(client.ping()).resolves.toEqual({});
   });
 });
 
@@ -475,8 +549,13 @@ describe('the command line entry point', () => {
     await mock.close();
   });
 
-  // Sends initialize and tools/list over stdin, then closes stdin and waits for the exit.
-  function runCli(args: string[], env: NodeJS.ProcessEnv) {
+  // Sends initialize, tools/list and each request of `more` over stdin, with the ids 1, 2, 3 and
+  // up. Closes stdin after the last answer, and waits for the exit.
+  function runCli(
+    args: string[],
+    env: NodeJS.ProcessEnv,
+    more: { method: string; params: object }[] = [],
+  ) {
     return new Promise<{ code: number | null; stdout: string; stderr: string }>(
       (resolve, reject) => {
         const child = spawn(process.execPath, ['--import', 'tsx', cli, ...args], {
@@ -485,9 +564,11 @@ describe('the command line entry point', () => {
         });
         let stdout = '';
         let stderr = '';
+        // A result holds the id at its end, and an error holds it before the error.
+        const lastAnswer = new RegExp(`"id":${2 + more.length}[,}]`);
         child.stdout.on('data', (chunk) => {
           stdout += chunk;
-          if (stdout.includes('"id":2')) {
+          if (lastAnswer.test(stdout)) {
             child.stdin.end();
           }
         });
@@ -507,49 +588,89 @@ describe('the command line entry point', () => {
         });
         send({ jsonrpc: '2.0', method: 'notifications/initialized' });
         send({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
+        more.forEach((request, index) => send({ jsonrpc: '2.0', id: 3 + index, ...request }));
       },
     );
   }
 
-  function toolNames(stdout: string): string[] {
-    const response = stdout
+  // The answer to the request with this id.
+  function answer(stdout: string, id: number) {
+    return stdout
       .split('\n')
       .filter(Boolean)
       .map((line) => JSON.parse(line))
-      .find((message) => message.id === 2);
-    return response.result.tools.map((tool: { name: string }) => tool.name);
+      .find((message) => message.id === id);
+  }
+
+  function toolNames(stdout: string): string[] {
+    return answer(stdout, 2).result.tools.map((tool: { name: string }) => tool.name);
+  }
+
+  const SNAPSHOT_TOOL_NAMES = hostedSnapshot.tools.map((tool) => tool.name);
+  const CALL = { method: 'tools/call', params: { name: 'list_spaces', arguments: {} } };
+  const GET_PROMPT = { method: 'prompts/get', params: { name: 'get_started' } };
+
+  // The package has no token that the hosted server accepts. It stays up, lists the hosted tools
+  // from the snapshot, and returns `text` in the instructions and in each call.
+  function expectSnapshotSession(run: { code: number | null; stdout: string }, text: string) {
+    expect(answer(run.stdout, 1).result.serverInfo.name).toBe('taskade');
+    expect(answer(run.stdout, 1).result.instructions).toContain(text);
+    expect(answer(run.stdout, 1).result.instructions).toContain(SNAPSHOT_NOTE);
+    expect(toolNames(run.stdout)).toEqual(SNAPSHOT_TOOL_NAMES);
+    const call = answer(run.stdout, 3);
+    expect(call.result.isError).toBe(true);
+    expect(call.result.content).toHaveLength(1);
+    expect(call.result.content[0].text).toContain(text);
+    expect(answer(run.stdout, 4).error.code).toBe(ErrorCode.InternalError);
+    expect(answer(run.stdout, 4).error.message).toContain(text);
+    expect(run.code).toBe(0);
   }
 
   it('serves the tools of the hosted server by default, and exits when stdin closes', async () => {
-    const { code, stdout, stderr } = await runCli([], {
-      TASKADE_API_KEY: TOKEN,
-      TASKADE_MCP_URL: mock.url.href,
-    });
+    const { code, stdout, stderr } = await runCli(
+      [],
+      { TASKADE_API_KEY: TOKEN, TASKADE_MCP_URL: mock.url.href },
+      [CALL, { method: 'prompts/get', params: { name: 'weekly_review', arguments: {} } }],
+    );
 
+    // The mock holds two tools, and the snapshot holds other tools. So the list is the list of
+    // the hosted server, and the calls go there too.
     expect(toolNames(stdout)).toEqual(['list_spaces', 'delete_task']);
+    expect(answer(stdout, 1).result.instructions).toBe(`${MOCK_INSTRUCTIONS}\n\n${LEGACY_NOTE}`);
+    expect(answer(stdout, 3).result.content).toEqual([{ type: 'text', text: 'spaces page 1' }]);
+    expect(answer(stdout, 4).result.messages).toHaveLength(1);
     expect(code).toBe(0);
     // Every start in the default mode names the legacy switch, on one line.
     expect(stderr.split('\n')).toContain(LEGACY_NOTE);
+    expect(stderr).not.toContain('without a valid token');
     expect(stderr).not.toContain(TOKEN);
   }, 30_000);
 
-  it('exits with the clear message when the hosted server answers 401', async () => {
-    const { code, stdout, stderr } = await runCli([], {
-      TASKADE_API_KEY: 'wrong-token-0123456789',
-      TASKADE_MCP_URL: mock.url.href,
-    });
+  it('serves the snapshot lists when the hosted server answers 401, and each call returns the clear message', async () => {
+    mock.headers.length = 0;
+    const run = await runCli(
+      [],
+      { TASKADE_API_KEY: 'wrong-token-0123456789', TASKADE_MCP_URL: mock.url.href },
+      [CALL, GET_PROMPT],
+    );
+    const { stdout, stderr } = run;
 
-    expect(code).toBe(1);
+    expectSnapshotSession(run, 'The Taskade MCP server refused TASKADE_API_KEY (HTTP 401).');
+    // The message goes to stderr one time, at the start.
+    expect(stderr.split('(HTTP 401)')).toHaveLength(2);
     expect(stderr).toContain('https://www.taskade.com/settings/api');
     expect(stderr).toContain('The plan does not cause a 401.');
     expect(stderr).not.toContain('paid plan');
-    // The client also gets the message as the error of its initialize request. A Free
+    expect(stderr).toContain('running on stdio without a valid token');
+    // The model gets the whole message from a call, with the way to correct the token. A Free
     // account gets no 401, so the message does not send the user to legacy mode.
-    const answer = JSON.parse(stdout.trim().split('\n')[0]);
-    expect(answer).toMatchObject({ jsonrpc: '2.0', id: 1, error: { code: -32603 } });
-    expect(answer.error.message).toContain('https://www.taskade.com/settings/api');
-    expect(answer.error.message).not.toContain('--legacy');
+    const { text } = answer(stdout, 3).result.content[0];
+    expect(text).toContain('The token is wrong or revoked.');
+    expect(text).toContain('https://www.taskade.com/settings/api');
+    expect(text).not.toContain('--legacy');
     expect(`${stdout}${stderr}`).not.toContain('wrong-token-0123456789');
+    // The package sends one request, and no request after the 401.
+    expect(mock.headers).toHaveLength(1);
   }, 30_000);
 
   it('exits with a clear message when the hosted server cannot be reached', async () => {
@@ -567,23 +688,46 @@ describe('the command line entry point', () => {
     expect(JSON.parse(stdout.trim().split('\n')[0]).error.message).toContain('--legacy');
   }, 30_000);
 
-  it('never prints a key that holds a line break', async () => {
-    const { code, stdout, stderr } = await runCli([], {
-      TASKADE_API_KEY: KEY_WITH_LINE_BREAK,
-      TASKADE_MCP_URL: mock.url.href,
-    });
+  it('exits with a clear message, and serves no snapshot list, when the hosted server answers 503', async () => {
+    mock.setStatus(503);
+    try {
+      const { code, stdout, stderr } = await runCli([], {
+        TASKADE_API_KEY: TOKEN,
+        TASKADE_MCP_URL: mock.url.href,
+      });
 
-    expect(code).toBe(1);
-    expect(stderr).toContain('control character');
+      expect(code).toBe(1);
+      expect(stderr).toContain('cannot reach the Taskade MCP server (HTTP 503)');
+      expect(stderr).not.toContain('without a valid token');
+      // Each answer is the error. No answer holds a list.
+      for (const line of stdout.trim().split('\n')) {
+        expect(JSON.parse(line)).not.toHaveProperty('result');
+      }
+      expect(initializeError(stdout)).toContain('cannot reach the Taskade MCP server (HTTP 503)');
+      expect(initializeError(stdout)).toContain('--legacy');
+    } finally {
+      mock.setStatus(undefined);
+    }
+  }, 30_000);
+
+  it('never prints a key that holds a line break', async () => {
+    const run = await runCli(
+      [],
+      { TASKADE_API_KEY: KEY_WITH_LINE_BREAK, TASKADE_MCP_URL: mock.url.href },
+      [CALL, GET_PROMPT],
+    );
+
+    expectSnapshotSession(run, 'control character');
+    expect(run.stderr).toContain('control character');
     for (const part of KEY_WITH_LINE_BREAK.split('\n')) {
-      expect(`${stdout}${stderr}`).not.toContain(part);
+      expect(`${run.stdout}${run.stderr}`).not.toContain(part);
     }
   }, 30_000);
 
   function initializeError(stdout: string): string {
-    const answer = JSON.parse(stdout.trim().split('\n')[0]);
-    expect(answer).toMatchObject({ jsonrpc: '2.0', id: 1, error: { code: -32603 } });
-    return answer.error.message;
+    const first = JSON.parse(stdout.trim().split('\n')[0]);
+    expect(first).toMatchObject({ jsonrpc: '2.0', id: 1, error: { code: -32603 } });
+    return first.error.message;
   }
 
   it('removes the whitespace around the key', async () => {
@@ -597,14 +741,17 @@ describe('the command line entry point', () => {
   }, 30_000);
 
   it('refuses a control character at the end of the key that is not whitespace', async () => {
-    const { code, stdout, stderr } = await runCli([], {
-      TASKADE_API_KEY: `${TOKEN}\u0001`,
-      TASKADE_MCP_URL: mock.url.href,
-    });
+    mock.headers.length = 0;
+    const run = await runCli(
+      [],
+      { TASKADE_API_KEY: `${TOKEN}\u0001`, TASKADE_MCP_URL: mock.url.href },
+      [CALL, GET_PROMPT],
+    );
 
-    expect(code).toBe(1);
-    expect(initializeError(stdout)).toContain('control character');
-    expect(`${stdout}${stderr}`).not.toContain(TOKEN);
+    expectSnapshotSession(run, 'control character');
+    expect(`${run.stdout}${run.stderr}`).not.toContain(TOKEN);
+    // The key goes nowhere.
+    expect(mock.headers).toHaveLength(0);
   }, 30_000);
 
   it.each([
@@ -612,16 +759,19 @@ describe('the command line entry point', () => {
     { problem: 'a key of spaces', key: '   ', text: 'TASKADE_API_KEY is empty' },
     { problem: 'a short key', key: 'short', text: 'too short' },
   ])(
-    'answers initialize with the error for $problem in the default mode',
+    'serves the snapshot lists for $problem in the default mode, and each call returns the error',
     async ({ key, text }) => {
-      const { code, stdout, stderr } = await runCli([], {
-        ...(key == null ? {} : { TASKADE_API_KEY: key }),
-        TASKADE_MCP_URL: mock.url.href,
-      });
+      mock.headers.length = 0;
+      const run = await runCli(
+        [],
+        { ...(key == null ? {} : { TASKADE_API_KEY: key }), TASKADE_MCP_URL: mock.url.href },
+        [CALL, GET_PROMPT],
+      );
 
-      expect(code).toBe(1);
-      expect(stderr).toContain(text);
-      expect(initializeError(stdout)).toContain(text);
+      expectSnapshotSession(run, text);
+      // The message goes to stderr one time, at the start.
+      expect(run.stderr.split(text)).toHaveLength(2);
+      expect(mock.headers).toHaveLength(0);
     },
     30_000,
   );
