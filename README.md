@@ -223,7 +223,7 @@ Set up Taskade for me. Read and follow https://www.taskade.com/SKILL.md
 
 **Grok Build (formerly Cursor):** the Cursor plugin `taskade` (`.cursor-plugin/`) in this repository adds the same hosted server and skills.
 
-**Claude directory:** the directory listing reads the plugin from `plugins/taskade/`. The other hosts read the root files. The sync of each release of [taskade/skills](https://github.com/taskade/skills) writes `skills/` and `plugins/taskade/skills/` with the same files.
+**Claude directory:** the directory listing reads the plugin from `plugins/taskade/`. The other hosts read the root files. The sync of each release of [taskade/skills](https://github.com/taskade/skills) writes `skills/` and `plugins/taskade/skills/`. The folder `plugins/taskade/skills/` holds a shorter `taskade` skill with no setup commands, and it does not hold `taskade-api`. Each other skill is the same file in both folders.
 
 To add only the hosted server to Codex, run `codex mcp add taskade --url https://www.taskade.com/mcp`, then `codex mcp login taskade`.
 

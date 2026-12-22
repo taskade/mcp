@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 
 // The Claude plugin directory reads only `plugins/taskade/`. Codex, Cursor, Gemini CLI,
 // Copilot CLI, `npx skills add` and the root marketplace read the root files. These tests
-// keep the two copies the same and keep the folder inside the rules of the directory check.
+// keep the two copies the same, except for the plugin variant, and keep the folder inside the
+// rules of the directory check.
 
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const pluginDir = join(repoRoot, 'plugins/taskade');
@@ -24,7 +25,6 @@ const fixCommands = [
 const sharedManifestFields = [
   'name',
   'version',
-  'description',
   'author',
   'homepage',
   'repository',
@@ -105,6 +105,25 @@ function readManifest(dir: string): Record<string, unknown> {
 // of taskade/skills writes it at each sync.
 const frontDoor = 'taskade/SKILL.md';
 const variantParagraph = 'This plugin holds the Taskade MCP server';
+
+// The skills of the root skills/ folder that the plugin folder does not hold, because the policy
+// check of the Claude directory refuses the plugin with them. Keep this list equal to
+// LEFT_OUT_SKILLS in scripts/plugin-variant.mjs of taskade/skills.
+const leftOutSkills = ['taskade-api'];
+
+// The description of the plugin folder does not promise the job of a skill that is left out. Keep
+// these edits equal to the manifest variant in scripts/plugin-variant.mjs of taskade/skills.
+const descriptionEdits = [
+  [
+    ', report on your projects and automations, and write code against the Taskade API.',
+    ', and report on your projects and automations.',
+  ],
+  [
+    ' The Markdown and API skills work with no connection.',
+    ' The Markdown skill works with no connection.',
+  ],
+];
+
 const setupText = [
   'npx ',
   'claude mcp add',
@@ -117,8 +136,12 @@ const setupText = [
 ];
 
 describe('plugins/taskade (the Claude directory plugin folder)', () => {
-  it('holds the same skills as the root skills/ folder', () => {
-    const rootFiles = filesIn(join(repoRoot, 'skills'));
+  it('holds the same skills as the root skills/ folder, except the skills that are left out', () => {
+    const allRootFiles = filesIn(join(repoRoot, 'skills'));
+    const missing = leftOutSkills.filter((skill) => !allRootFiles.includes(`${skill}/SKILL.md`));
+    expect(missing, 'The root skills/ folder must hold each skill of leftOutSkills.').toEqual([]);
+
+    const rootFiles = allRootFiles.filter((file) => !leftOutSkills.includes(file.split('/')[0]));
     const pluginFiles = filesIn(join(pluginDir, 'skills'));
     expect(pluginFiles, `The skill file lists differ.\n${fixCommands}\n`).toEqual(rootFiles);
 
@@ -131,6 +154,16 @@ describe('plugins/taskade (the Claude directory plugin folder)', () => {
         ),
     );
     expect(changed, `These skill files differ from the root copy.\n${fixCommands}\n`).toEqual([]);
+  });
+
+  it('names no skill that is left out', () => {
+    const problems = filesIn(pluginDir).flatMap((file) => {
+      const text = `${file}\n${readFileSync(join(pluginDir, file), 'utf8')}`;
+      return leftOutSkills
+        .filter((skill) => text.includes(skill))
+        .map((skill) => `${file}: names ${skill}`);
+    });
+    expect(problems, `The plugin folder does not hold these skills.\n${fixCommands}\n`).toEqual([]);
   });
 
   it('holds the plugin variant of the front door, with no setup command', () => {
@@ -172,6 +205,15 @@ describe('plugins/taskade (the Claude directory plugin folder)', () => {
       changed,
       'These fields differ between .claude-plugin/plugin.json and plugins/taskade/.claude-plugin/plugin.json. Edit both files.',
     ).toEqual([]);
+  });
+
+  it('has the root description, without the promise of a skill that is left out', () => {
+    const want = descriptionEdits.reduce(
+      (text, [find, replace]) => text.replace(find, replace),
+      String(readManifest(repoRoot).description),
+    );
+    expect(readManifest(pluginDir).description, `${fixCommands}\n`).toBe(want);
+    expect(want).not.toMatch(/Taskade API|API skill/);
   });
 
   it('holds only file types that the Claude directory accepts', () => {
