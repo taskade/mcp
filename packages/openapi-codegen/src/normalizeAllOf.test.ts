@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { normalizeAllOf } from './openapi';
+import { convertOpenApiSchemaToJsonSchema, normalizeAllOf } from './openapi';
 
 describe('normalizeAllOf', () => {
   it('merges plain allOf object members into a single object schema', () => {
@@ -55,5 +55,98 @@ describe('normalizeAllOf', () => {
   it('returns non-allOf schemas unchanged', () => {
     const schema = { type: 'object', properties: { x: { type: 'string' } } };
     expect(normalizeAllOf(schema as never)).toEqual(schema);
+  });
+
+  it('terminates on a cyclic schema without overflowing the stack (#186)', () => {
+    const cyclic: Record<string, unknown> = {
+      type: 'object',
+      properties: { name: { type: 'string' } },
+    };
+    (cyclic.properties as Record<string, unknown>).self = cyclic;
+
+    const out = normalizeAllOf(cyclic as never);
+    expect((out.properties as Record<string, unknown>).self).toEqual({});
+  });
+
+  it('wraps nullable allOf schema in anyOf even when an allOf member is empty', () => {
+    const converted = convertOpenApiSchemaToJsonSchema({
+      type: 'string',
+      enum: ['ok'],
+      nullable: true,
+      allOf: [{}],
+    } as never);
+    const out = normalizeAllOf(converted);
+
+    expect(out).toEqual({
+      anyOf: [{ type: 'string', enum: ['ok'] }, { type: 'null' }],
+    });
+  });
+
+  it('flattens nullable and non-nullable object allOf members with intersected nullability', () => {
+    const mixed = normalizeAllOf({
+      allOf: [
+        { type: ['object', 'null'], properties: { a: { type: 'string' } }, required: ['a'] },
+        { type: 'object', properties: { b: { type: 'number' } }, required: ['b'] },
+      ],
+    } as never);
+
+    expect(mixed.allOf).toBeUndefined();
+    expect(mixed.type).toBe('object');
+    expect(mixed.properties).toHaveProperty('a');
+    expect(mixed.properties).toHaveProperty('b');
+    expect((mixed.required ?? []).sort()).toEqual(['a', 'b']);
+
+    const bothNullable = normalizeAllOf({
+      allOf: [
+        { type: ['object', 'null'], properties: { a: { type: 'string' } } },
+        { type: ['object', 'null'], properties: { b: { type: 'number' } } },
+      ],
+    } as never);
+
+    expect(bothNullable.allOf).toBeUndefined();
+    expect(bothNullable.type).toEqual(['object', 'null']);
+    expect(bothNullable.properties).toHaveProperty('a');
+    expect(bothNullable.properties).toHaveProperty('b');
+  });
+
+  it('preserves allOf when single non-object member and outer schema share a conflicting keyword', () => {
+    const out = normalizeAllOf({
+      minLength: 1,
+      allOf: [{ type: 'string', minLength: 5 }],
+    } as never);
+
+    expect(out.minLength).toBe(1);
+    expect(out.allOf).toEqual([{ type: 'string', minLength: 5 }]);
+  });
+
+  it('collapses single non-object allOf member when outer only adds non-conflicting fields', () => {
+    const out = normalizeAllOf({
+      description: 'Short label',
+      maxLength: 10,
+      allOf: [{ type: 'string', minLength: 5 }],
+    } as never);
+
+    expect(out).toEqual({
+      type: 'string',
+      minLength: 5,
+      maxLength: 10,
+      description: 'Short label',
+    });
+  });
+
+  it('treats annotation-only allOf members as neutral while preserving metadata', () => {
+    const out = normalizeAllOf({
+      allOf: [
+        { description: 'Payload' },
+        { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      ],
+    } as never);
+
+    expect(out).toEqual({
+      description: 'Payload',
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id'],
+    });
   });
 });

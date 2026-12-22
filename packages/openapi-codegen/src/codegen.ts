@@ -84,9 +84,70 @@ type CodegenOpts = {
   exportName?: string;
 };
 
+const IDENTIFIER_PATTERN = /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u;
+
+const RESERVED_IDENTIFIERS = new Set([
+  'arguments',
+  'await',
+  'break',
+  'case',
+  'catch',
+  'class',
+  'const',
+  'continue',
+  'debugger',
+  'default',
+  'delete',
+  'do',
+  'else',
+  'enum',
+  'eval',
+  'export',
+  'extends',
+  'false',
+  'finally',
+  'for',
+  'function',
+  'if',
+  'implements',
+  'import',
+  'in',
+  'instanceof',
+  'interface',
+  'let',
+  'new',
+  'null',
+  'package',
+  'private',
+  'protected',
+  'public',
+  'return',
+  'static',
+  'super',
+  'switch',
+  'this',
+  'throw',
+  'true',
+  'try',
+  'typeof',
+  'var',
+  'void',
+  'while',
+  'with',
+  'yield',
+]);
+
+export const isValidIdentifier = (name: string): boolean =>
+  IDENTIFIER_PATTERN.test(name) && !RESERVED_IDENTIFIERS.has(name);
+
 export const codegen = async (opts: CodegenOpts) => {
   const { document, path: outputPath } = opts;
   const exportName = opts.exportName ?? 'setupTools';
+  if (!isValidIdentifier(exportName)) {
+    throw new Error(
+      `codegen: exportName must be a valid JavaScript identifier; got ${JSON.stringify(exportName)}.`,
+    );
+  }
 
   const tools = parseOpenApi(document.paths ?? {});
 
