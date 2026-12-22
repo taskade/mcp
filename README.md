@@ -211,6 +211,7 @@ Set up Taskade for me. Read and follow https://www.taskade.com/SKILL.md
 | Codex | `codex plugin marketplace add taskade/mcp`, then `codex plugin add taskade@taskade` |
 | GitHub Copilot CLI | `copilot plugin marketplace add taskade/mcp`, then `copilot plugin install taskade@taskade` |
 | Gemini CLI | `gemini extensions install https://github.com/taskade/mcp --ref main` |
+| Antigravity CLI | `agy plugin install https://github.com/taskade/mcp`. To sign in, start `agy`, open `/plugin`, expand **taskade** under Installed and choose **Sign in**. |
 | Qwen Code | `qwen extensions install taskade/mcp:taskade --ref main`. Run `/mcp` to sign in. |
 | Devin | `devin plugins install taskade/mcp`. Sign in to Devin first with `devin auth login`. The plugin works in Devin CLI and Devin Desktop. Devin asks you to sign in to Taskade when it first uses the server. |
 | VS Code | See below |
