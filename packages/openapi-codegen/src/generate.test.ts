@@ -107,6 +107,47 @@ describe('generateMcpTools paths check', () => {
 });
 
 describe('generateMcpTools from a file', () => {
+  it('generates from a self-referential $ref but expands a shared $ref at each use', async () => {
+    const specPath = writeSpec('recursive.json', {
+      openapi: '3.0.0',
+      info: { title: 'Recursive API', version: '1.0.0' },
+      paths: {
+        '/nodes': {
+          post: {
+            operationId: 'createNode',
+            requestBody: {
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/Node' } } },
+            },
+            responses: { '200': { description: 'ok' } },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          Node: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              child: { $ref: '#/components/schemas/Node' },
+              left: { $ref: '#/components/schemas/Label' },
+              right: { $ref: '#/components/schemas/Label' },
+            },
+          },
+          Label: { type: 'string', description: 'A shared label' },
+        },
+      },
+    });
+
+    const output = await generateMcpTools({ specPath });
+
+    expect(output).toContain('"createNode"');
+    expect(output).toContain('name: z.string()');
+    expect(output).toContain('child: z.any()');
+    // The shared Label appears in two sibling properties, not on one traversal path,
+    // so both positions keep the full dereferenced schema.
+    expect(output.match(/z\.string\(\)\.describe\("A shared label"\)/g)).toHaveLength(2);
+  });
+
   it('reads a YAML spec and resolves a $ref to a sibling file', async () => {
     writeSpec('shared.yaml', 'type: string\ndescription: FROM-SIBLING\n');
     const specPath = writeSpec(

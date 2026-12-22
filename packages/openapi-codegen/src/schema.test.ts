@@ -337,3 +337,92 @@ describe('Nullable branching and enum schemas (#165)', () => {
     expect(output).toContain('z.null()');
   });
 });
+
+describe('recursive and shared schemas (#186)', () => {
+  const documentWithBody = (schema: OpenAPIV3.SchemaObject): OpenAPIV3.Document => ({
+    openapi: '3.0.0',
+    info: { title: 'Recursive API', version: '1.0.0' },
+    paths: {
+      '/nodes': {
+        post: {
+          operationId: 'createNode',
+          requestBody: { content: { 'application/json': { schema } } },
+          responses: { '200': { description: 'Created' } },
+        },
+      },
+    },
+  });
+
+  it('cuts a direct self-reference to an unconstrained schema instead of recursing forever', async () => {
+    // A dereferenced $ref to this schema is the same object, so the graph is cyclic.
+    const node: OpenAPIV3.SchemaObject = {
+      type: 'object',
+      properties: { name: { type: 'string' } },
+    };
+    node.properties!.child = node;
+
+    const converted = convertOpenApiSchemaToJsonSchema(node);
+    expect(converted.properties).toEqual({ name: { type: 'string' }, child: {} });
+    expect(() => JSON.stringify(converted)).not.toThrow();
+
+    const output = await codegen({ document: documentWithBody(node) });
+    expect(output).toContain('"createNode"');
+    expect(output).toContain('name: z.string()');
+    expect(output).toContain('child: z.any()');
+  });
+
+  it('cuts the back edge of mutually recursive schemas and keeps both branches', async () => {
+    const parent: OpenAPIV3.SchemaObject = {
+      type: 'object',
+      properties: { name: { type: 'string' } },
+    };
+    const child: OpenAPIV3.SchemaObject = {
+      type: 'object',
+      properties: { value: { type: 'integer' } },
+    };
+    parent.properties!.child = child;
+    child.properties!.parent = parent;
+
+    const converted = convertOpenApiSchemaToJsonSchema(parent);
+    expect(converted.properties).toEqual({
+      name: { type: 'string' },
+      child: { type: 'object', properties: { value: { type: 'integer' }, parent: {} } },
+    });
+    expect(() => JSON.stringify(converted)).not.toThrow();
+
+    const validator = compileZodSchema(parent);
+    expect(
+      validator.safeParse({
+        name: 'root',
+        child: { value: 1, parent: { nested: true } },
+      }).success,
+    ).toBe(true);
+
+    const output = await codegen({ document: documentWithBody(parent) });
+    expect(output).toContain('value: z.number().int()');
+    expect(output).toContain('parent: z.any()');
+  });
+
+  it('expands a shared schema used in sibling properties at each position', async () => {
+    const shared: OpenAPIV3.SchemaObject = {
+      type: 'object',
+      properties: { value: { type: 'string' } },
+      required: ['value'],
+    };
+    const body: OpenAPIV3.SchemaObject = {
+      type: 'object',
+      properties: { first: shared, second: shared },
+    };
+
+    const converted = convertOpenApiSchemaToJsonSchema(body);
+    expect(converted.properties).toEqual({
+      first: { type: 'object', properties: { value: { type: 'string' } }, required: ['value'] },
+      second: { type: 'object', properties: { value: { type: 'string' } }, required: ['value'] },
+    });
+
+    const output = await codegen({ document: documentWithBody(body) });
+    expect(output.match(/z\.object\(\{\s*value: z\.string\(\)/g)).toHaveLength(2);
+    expect(output).not.toContain('first: z.any()');
+    expect(output).not.toContain('second: z.any()');
+  });
+});
