@@ -586,7 +586,7 @@ Each tool below changes data or acts outside the workspace, so your AI app can a
 ### What stays in Taskade
 
 - **A new app.** The hosted server does not build an app itself. `build_app` sends the request to Taskade EVE, and you click Run in an open Taskade tab. `get_build` reports the progress.
-- **Parts of an automation.** `create_automation` creates an automation that starts Off, and `add_automation_step` adds a step at the end of an automation that is Off. The hosted server cannot remove a step, add a branch, loop, filter, wait or approval step, or connect an account. Taskade EVE does that inside Taskade. The server can turn an existing automation On or Off and change the fields of its steps, each time after a preview that you confirm.
+- **Parts of an automation.** `create_automation` creates an automation that starts Off, and `add_automation_step` adds a step to an automation that is Off: at its end, or at the end of a loop or a branch path. The step uses an integration, or it is a filter, a branch, a loop, a wait or an approval. The hosted server cannot remove or move a step, or connect an account. You do that in Taskade. The server can turn an existing automation On or Off and change the fields of its steps, each time after a preview that you confirm.
 - **Publishing and access.** You publish an app that is not live yet, and you set who can use the data of each list, in Taskade. The server reads those settings with `app_access`.
 - **Media uploads.** Upload a file with the REST API or the Action API.
 
@@ -631,7 +631,7 @@ Any client that connects to a remote MCP server over Streamable HTTP works, if i
 
 ### Do I need a paid plan?
 
-No. The hosted server works on every Taskade plan, Free included. Each plan sets a daily number of MCP calls for each person: Free 100, Starter 1,000, Pro 2,000, Business 5,000, Max and Enterprise 10,000. On Free, the account needs a verified email address. Free has no monthly AI credits, so `prompt_agent` and `build_app` need credits that the user earns or buys. See [Compare plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp).
+No. The hosted server works on every Taskade plan, Free included. Each plan sets a daily number of MCP calls for each person: Free 100, Starter 1,000, Pro 2,000, Business 5,000, Max and Enterprise 10,000. On Free, the account needs a verified email address. A Free workspace starts with 0 AI credits, so `prompt_agent` and `build_app` need credits that it earns: from a first app clone, a teammate invite or a referral. See [Compare plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp).
 
 ### What is the difference between the hosted server and the npm package?
 
