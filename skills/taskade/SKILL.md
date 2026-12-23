@@ -29,7 +29,7 @@ Taskade turns one prompt into a running app. The user is usually a business owne
   - `enable_share_link` opens a project to anyone with the link.
   - `enable_public_agent_access` gives a public link and the code for a website. Anyone with the link can chat with the agent, and each chat spends AI credits of the workspace. Check its knowledge with the user. The owner turns it off in the Share menu.
   - `app_versions` lists the versions of an app, and `mode` "restore" puts the app back to one of them. Show what will change. On an app that publishes on its own, that version goes live.
-- `export_app` gives a short-lived link, and anyone with it can download the whole app with its rows. Download the file at once, or give the link only to the user. Do not store it.
+- `export_app` gives a short-lived link, and anyone with it can download the .tsk file with its rows. Download the file at once, or give the link only to the user. Do not store it.
 - Report what you checked, not what you meant to do.
 
 ## Start here
