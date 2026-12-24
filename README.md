@@ -92,7 +92,11 @@ code --add-mcp '{"name":"taskade","type":"http","url":"https://www.taskade.com/m
 
 Open [Taskade AI in the Claude directory](https://claude.ai/directory/taskade-ai), connect it, and sign in to Taskade.
 
-**Any of these clients, from a terminal**
+**ChatGPT**
+
+Open the [Taskade plugin in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6adaa1c62afc8191b378f12c8a6ea023), select **Connect**, and sign in to Taskade. You do not need an API key.
+
+**Claude Code, Codex, Grok Build, VS Code or Claude Desktop, from a terminal**
 
 ```bash
 npx @taskade/cli plug <client>
@@ -100,7 +104,7 @@ npx @taskade/cli plug <client>
 
 The client is `claude-code`, `codex`, `cursor`, `vscode` or `claude-desktop`. The [CLI](https://github.com/taskade/cli) shows the change and asks before it writes anything.
 
-ChatGPT, Windsurf, a client with no sign-in page, and a client that runs only local servers: see [the setup for each client](#taskade-mcp-server-quick-start).
+ChatGPT with a custom MCP server, Windsurf, a client with no sign-in page, and a client that runs only local servers: see [the setup for each client](#taskade-mcp-server-quick-start).
 
 **Optional: Taskade skills for any coding agent**
 
@@ -303,7 +307,9 @@ The login command opens Taskade in your browser. Sign in and allow access.
 
 ### ChatGPT
 
-ChatGPT on the web adds the hosted server as a custom MCP server. It uses OAuth only. You do not need developer mode.
+Open the [Taskade plugin in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6adaa1c62afc8191b378f12c8a6ea023), select **Connect**, and sign in to Taskade. You do not need an API key.
+
+To add the server by hand, use ChatGPT on the web. It adds the hosted server as a custom MCP server. It uses OAuth only. You do not need developer mode.
 
 1. In ChatGPT, open **Plugins**.
 2. Select the plus button, then select **Add custom MCP server**.
