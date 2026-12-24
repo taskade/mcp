@@ -92,7 +92,11 @@ code --add-mcp '{"name":"taskade","type":"http","url":"https://www.taskade.com/m
 
 Open [Taskade AI in the Claude directory](https://claude.ai/directory/taskade-ai), connect it, and sign in to Taskade.
 
-**Any of these clients, from a terminal**
+**ChatGPT**
+
+Open the [Taskade plugin in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6adaa1c62afc8191b378f12c8a6ea023), select **Connect**, and sign in to Taskade. You do not need an API key.
+
+**Claude Code, Codex, Grok Build, VS Code or Claude Desktop, from a terminal**
 
 ```bash
 npx @taskade/cli plug <client>
@@ -100,7 +104,7 @@ npx @taskade/cli plug <client>
 
 The client is `claude-code`, `codex`, `cursor`, `vscode` or `claude-desktop`. The [CLI](https://github.com/taskade/cli) shows the change and asks before it writes anything.
 
-ChatGPT, Windsurf, a client with no sign-in page, and a client that runs only local servers: see [the setup for each client](#taskade-mcp-server-quick-start).
+ChatGPT with a custom MCP server, Windsurf, a client with no sign-in page, and a client that runs only local servers: see [the setup for each client](#taskade-mcp-server-quick-start).
 
 **Optional: Taskade skills for any coding agent**
 
@@ -133,7 +137,7 @@ Describe the job in plain words. Your AI client picks the tools. Each row names 
 | **Projects and tasks** | Read a project, create one from scratch or from a template, add tasks, set dates and notes, assign people, and complete or move tasks. | `list_spaces`, `list_projects`, `read_project`, `create_project`, `create_project_from_template`, `create_task`, `update_task`, `set_task_note`, `set_task_date`, `assign_task`, `move_task`, `complete_task` |
 | **Search and read** | `search` finds the projects that you can read, by their text. `fetch` returns one project as text. | `search`, `fetch` |
 | **AI agents** | Create an agent, attach a project or a media file as its knowledge, and ask it a question. `enable_public_agent_access` puts an agent on a public link, so anyone with the link can chat with it. | `create_agent`, `add_knowledge_project`, `add_knowledge_media`, `prompt_agent`, `enable_public_agent_access` |
-| **Automations** | `create_automation` makes an automation that starts Off, and `add_automation_step` adds a step at its end. `switch_automation` turns it On or Off after a preview that you confirm. `run_flow` runs an automation that starts "When asked", and `get_flow_runs` reads its runs. | `list_automation_pieces`, `create_automation`, `add_automation_step`, `switch_automation`, `run_flow`, `get_flow_runs` |
+| **Automations** | `create_automation` makes an automation that starts Off, and `add_automation_step` adds a step at its end, or at the end of a loop or a branch path. `switch_automation` turns it On or Off after a preview that you confirm. `run_flow` runs an automation that starts "When asked", and `get_flow_runs` reads its runs. | `list_automation_pieces`, `create_automation`, `add_automation_step`, `switch_automation`, `run_flow`, `get_flow_runs` |
 | **App files and access** | `write_file` changes the source of a Taskade Genesis app. `app_access` reads who can use each list of an app, `app_users` sets its sign-up mode, and `set_app_list_private` makes one list more private. | `inspect_space`, `write_file`, `app_access`, `app_users`, `set_app_list_private` |
 | **Check, back up and restore apps** | `list_my_apps` lists your apps with a short health line, or sums up one app. `app_versions` puts an app back to an earlier version after a preview that you confirm. `export_app` gives a link to the .tsk file of an app, a full backup. | `list_my_apps`, `app_versions`, `export_app` |
 | **Learn how Taskade fits together** | `learn_taskade` returns fixed guides with step-by-step recipes. It reads no workspace data. | `learn_taskade` |
@@ -151,7 +155,7 @@ Taskade runs the hosted server. This repository does not build it. Most people n
 | **Address or command** | `https://www.taskade.com/mcp` | `npx -y @taskade/mcp-server` |
 | **Sign-in** | OAuth in your browser. A client with no OAuth sends a personal access token in the `Authorization: Bearer` header. | A personal access token in the `TASKADE_API_KEY` environment variable |
 | **Install** | None | Node.js 18 or later. Your client starts the server on your computer over stdio. |
-| **What it can do** | Read and change projects, tasks, custom fields and AI agents. Prompt an agent, attach knowledge to it, and turn on public access for it. Edit the source of a Taskade Genesis app, and read who can use it. Ask Taskade EVE to build or change an app: you click Run in the open Taskade tab, and the build uses AI credits. Create an automation, which starts Off, and add a step at its end. Run an automation that starts "When asked", and read its runs. Turn an automation on or off, and change the fields of its steps. Find and copy an App Kit, and publish a new version of your own App Kit. | By default, the same as the hosted server: the package forwards each request to `https://www.taskade.com/mcp`. With `--legacy`, the tools of version 0.2: read and change projects, tasks, custom fields, AI agents and media through REST API v1, generate an agent from a prompt, turn on public agent access, delete media, prompt an agent, and manage the legacy webhook subscriptions. |
+| **What it can do** | Read and change projects, tasks, custom fields and AI agents. Prompt an agent, attach knowledge to it, and turn on public access for it. Edit the source of a Taskade Genesis app, and read who can use it. Ask Taskade EVE to build or change an app: you click Run in the open Taskade tab, and the build uses AI credits. Create an automation, which starts Off, and add a step at its end, or at the end of a loop or a branch path. Run an automation that starts "When asked", and read its runs. Turn an automation on or off, and change the fields of its steps. Find and copy an App Kit, and publish a new version of your own App Kit. | By default, the same as the hosted server: the package forwards each request to `https://www.taskade.com/mcp`. With `--legacy`, the tools of version 0.2: read and change projects, tasks, custom fields, AI agents and media through REST API v1, generate an agent from a prompt, turn on public agent access, delete media, prompt an agent, and manage the legacy webhook subscriptions. |
 | **Plan** | Every Taskade plan, Free included, with a daily number of MCP calls for each person. | By default, every Taskade plan, as the hosted server. With `--legacy`, any plan. On a Free workspace, the legacy calls count in the same daily limit of calls. Each legacy tool keeps the access rules of the API call that it makes. |
 | **Use it when** | Your client connects to remote servers. This is the case for most clients. | Your client runs only local stdio servers, or you need a REST API v1 operation of legacy mode. |
 | **Tool reference** | [Hosted tools](#hosted-tools) | [Hosted tools](#hosted-tools). With `--legacy`: [Local package tools](#local-package-tools) |
@@ -203,7 +207,7 @@ Set up Taskade for me. Read and follow https://www.taskade.com/SKILL.md
 
 - **Plan:** MCP access is part of every Taskade plan, Free included, with a daily number of MCP calls for each person. Sign in once with your Taskade account.
 - **What it does:** the front door connects Taskade, shows what is in your workspace, changes projects, tasks, fields, AI agents and Taskade Genesis app files, and picks the project view that answers a question. The job skills plan a new Taskade Genesis app for Taskade EVE, check and fix an app, fix its first screen, make it safe to share, make your automations work, clone an app kit, turn a spreadsheet into a project or app, back up and publish an app, build and test an AI agent, turn the plan of a code repository into a project, write a status report, and write a Markdown or CSV file for import.
-- **What stays in Taskade:** for a new app, the plugin sends the request to Taskade EVE with `build_app`, and you click Run in an open Taskade tab to start the build. With no open tab, you get a link that fills in the request and starts nothing. The plugin can create an automation, which starts Off, and add steps at its end. The hosted server can turn an automation On or Off and change the fields of its steps. Each change shows a preview first, and it runs after you confirm. You connect accounts, publish an app, set who can use its data, and connect a domain in Taskade.
+- **What stays in Taskade:** for a new app, the plugin sends the request to Taskade EVE with `build_app`, and you click Run in an open Taskade tab to start the build. With no open tab, you get a link that fills in the request and starts nothing. The plugin can create an automation, which starts Off, and add steps at its end, or at the end of a loop or a branch path. The hosted server can turn an automation On or Off and change the fields of its steps. Each change shows a preview first, and it runs after you confirm. You connect accounts, publish an app, set who can use its data, and connect a domain in Taskade.
 
 | Host | Install |
 |---|---|
@@ -211,6 +215,7 @@ Set up Taskade for me. Read and follow https://www.taskade.com/SKILL.md
 | Codex | `codex plugin marketplace add taskade/mcp`, then `codex plugin add taskade@taskade` |
 | GitHub Copilot CLI | `copilot plugin marketplace add taskade/mcp`, then `copilot plugin install taskade@taskade` |
 | Gemini CLI | `gemini extensions install https://github.com/taskade/mcp --ref main` |
+| Antigravity CLI | `agy plugin install https://github.com/taskade/mcp`. To sign in, start `agy`, open `/plugin`, expand **taskade** under Installed and choose **Sign in**. |
 | Qwen Code | `qwen extensions install taskade/mcp:taskade --ref main`. Run `/mcp` to sign in. |
 | Devin | `devin plugins install taskade/mcp`. Sign in to Devin first with `devin auth login`. The plugin works in Devin CLI and Devin Desktop. Devin asks you to sign in to Taskade when it first uses the server. |
 | VS Code | See below |
@@ -302,7 +307,9 @@ The login command opens Taskade in your browser. Sign in and allow access.
 
 ### ChatGPT
 
-ChatGPT on the web adds the hosted server as a custom MCP server. It uses OAuth only. You do not need developer mode.
+Open the [Taskade plugin in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6adaa1c62afc8191b378f12c8a6ea023), select **Connect**, and sign in to Taskade. You do not need an API key.
+
+To add the server by hand, use ChatGPT on the web. It adds the hosted server as a custom MCP server. It uses OAuth only. You do not need developer mode.
 
 1. In ChatGPT, open **Plugins**.
 2. Select the plus button, then select **Add custom MCP server**.
@@ -585,7 +592,7 @@ Each tool below changes data or acts outside the workspace, so your AI app can a
 ### What stays in Taskade
 
 - **A new app.** The hosted server does not build an app itself. `build_app` sends the request to Taskade EVE, and you click Run in an open Taskade tab. `get_build` reports the progress.
-- **Parts of an automation.** `create_automation` creates an automation that starts Off, and `add_automation_step` adds a step at the end of an automation that is Off. The hosted server cannot remove a step, add a branch, loop, filter, wait or approval step, or connect an account. Taskade EVE does that inside Taskade. The server can turn an existing automation On or Off and change the fields of its steps, each time after a preview that you confirm.
+- **Parts of an automation.** `create_automation` creates an automation that starts Off, and `add_automation_step` adds a step to an automation that is Off: at its end, or at the end of a loop or a branch path. The step uses an integration, or it is a filter, a branch, a loop, a wait or an approval. The hosted server cannot remove or move a step, or connect an account. You do that in Taskade. The server can turn an existing automation On or Off and change the fields of its steps, each time after a preview that you confirm.
 - **Publishing and access.** You publish an app that is not live yet, and you set who can use the data of each list, in Taskade. The server reads those settings with `app_access`.
 - **Media uploads.** Upload a file with the REST API or the Action API.
 
@@ -630,7 +637,7 @@ Any client that connects to a remote MCP server over Streamable HTTP works, if i
 
 ### Do I need a paid plan?
 
-No. The hosted server works on every Taskade plan, Free included. Each plan sets a daily number of MCP calls for each person: Free 100, Starter 1,000, Pro 2,000, Business 5,000, Max and Enterprise 10,000. On Free, the account needs a verified email address. Free has no monthly AI credits, so `prompt_agent` and `build_app` need credits that the user earns or buys. See [Compare plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp).
+No. The hosted server works on every Taskade plan, Free included. Each plan sets a daily number of MCP calls for each person: Free 100, Starter 1,000, Pro 2,000, Business 5,000, Max and Enterprise 10,000. On Free, the account needs a verified email address. A Free workspace starts with 0 AI credits, so `prompt_agent` and `build_app` need credits that it earns: from a first app clone, a teammate invite or a referral. See [Compare plans](https://www.taskade.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=taskade-mcp).
 
 ### What is the difference between the hosted server and the npm package?
 
