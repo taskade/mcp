@@ -116,6 +116,13 @@ export function hostedServerTransport(url: URL, accessToken: string): Transport 
         'Copy the token again from https://www.taskade.com/settings/api.',
     );
   }
+  const nonAscii = [...accessToken].some((c) => c > '\u007e');
+  if (nonAscii) {
+    throw new TokenError(
+      'ERROR: TASKADE_API_KEY holds a non-ASCII character, for example a smart quote or ellipsis. ' +
+        'Copy the token again from https://www.taskade.com/settings/api.',
+    );
+  }
   return new StreamableHTTPClientTransport(url, {
     requestInit: {
       headers: { Authorization: `Bearer ${accessToken}`, 'User-Agent': USER_AGENT },

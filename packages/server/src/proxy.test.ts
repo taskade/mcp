@@ -413,6 +413,23 @@ describe('the stdio proxy to the hosted server', () => {
     expect(mock.headers).toHaveLength(0);
   });
 
+  it.each([
+    { where: 'an ellipsis at the end', key: `${TOKEN}\u2026` },
+    { where: 'smart quotes around it', key: `\u201c${TOKEN}\u201d` },
+    { where: 'a non-breaking space inside it', key: `${TOKEN}\u00a0tail` },
+  ])('refuses a key with $where as a non-ASCII TokenError without leaking it', async ({ key }) => {
+    const error = await Promise.resolve()
+      .then(() => createProxyServer(hostedServerTransport(mock.url, key.trim())))
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(TokenError);
+    const message = (error as Error).message;
+    expect(message).toContain('TASKADE_API_KEY');
+    expect(message).toContain('non-ASCII');
+    expect(message).not.toContain(TOKEN);
+    expect(mock.headers).toHaveLength(0);
+  });
+
   it('turns a 401 during a session into the same message', async () => {
     const { proxy } = await startProxy();
     mock.setStatus(401);
@@ -756,6 +773,20 @@ describe('the command line entry point', () => {
     expectSnapshotSession(run, 'control character');
     expect(`${run.stdout}${run.stderr}`).not.toContain(TOKEN);
     // The key goes nowhere.
+    expect(mock.headers).toHaveLength(0);
+  }, 30_000);
+
+  it('serves the snapshot lists for a non-ASCII key without leaking it', async () => {
+    mock.headers.length = 0;
+    const run = await runCli(
+      [],
+      { TASKADE_API_KEY: `\u201c${TOKEN}\u201d`, TASKADE_MCP_URL: mock.url.href },
+      [CALL, GET_PROMPT],
+    );
+
+    expectSnapshotSession(run, 'non-ASCII');
+    expect(run.stderr).toContain('non-ASCII');
+    expect(`${run.stdout}${run.stderr}`).not.toContain(TOKEN);
     expect(mock.headers).toHaveLength(0);
   }, 30_000);
 
