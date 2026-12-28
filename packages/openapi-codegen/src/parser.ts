@@ -12,6 +12,8 @@ import {
 
 export type ParsedTool = {
   name: string;
+  /** The spec has no `operationId` for the operation, so its name comes from the path. */
+  isDerivedName: boolean;
   description: string;
   method: string;
   path: string;
@@ -175,6 +177,7 @@ export const parseOpenApi = (
 
       tools.push({
         name: operation.operationId ?? deriveToolName(method, path),
+        isDerivedName: operation.operationId == null,
         method: method,
         path: path,
         description: operation.description ?? operation.summary ?? '',

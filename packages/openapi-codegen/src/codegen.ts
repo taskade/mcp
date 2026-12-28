@@ -4,7 +4,7 @@ import { OpenAPIV2, OpenAPIV3, OpenAPIV3_1 } from 'openapi-types';
 import prettier from 'prettier';
 import { fileURLToPath } from 'url';
 
-import { ParsedTool, parseOpenApi } from './parser.js';
+import { deriveToolName, ParsedTool, parseOpenApi } from './parser.js';
 
 export type IsActionsEnabledOpt =
   | Array<string>
@@ -43,6 +43,26 @@ const isActionsEnabled = (isActionsEnabledOpt: IsActionsEnabledOpt, tool: Parsed
     return isActionsEnabledOpt(tool.name, tool.method, tool.path);
   }
   return isActionsEnabledOpt.includes(tool.name);
+};
+
+/**
+ * `GET /users`, `POST /users` and `DELETE /users/{id}` all derive the name `users`, and an MCP
+ * server refuses a second tool of the same name. Such tools get the path params and the method
+ * back: `usersGet`, `usersPost`, `usersIdDelete`. An `operationId` is never changed.
+ */
+const renameClashingTools = (tools: ParsedTool[]): ParsedTool[] => {
+  const counts = new Map<string, number>();
+  for (const { name } of tools) {
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+
+  return tools.map((tool) => {
+    if (!tool.isDerivedName || counts.get(tool.name) === 1) {
+      return tool;
+    }
+    const path = tool.path.replace(/[^a-z0-9/]+/gi, '-');
+    return { ...tool, name: deriveToolName(tool.method, `${path}/${tool.method}`) };
+  });
 };
 
 const generateToolInputFromParsedTool = (
@@ -88,7 +108,10 @@ export const codegen = async (opts: CodegenOpts) => {
   const { document, path: outputPath } = opts;
   const exportName = opts.exportName ?? 'setupTools';
 
-  const tools = parseOpenApi(document.paths ?? {});
+  const enabledTools = parseOpenApi(document.paths ?? {}).filter(
+    (tool) => !opts.isActionsEnabled || isActionsEnabled(opts.isActionsEnabled, tool),
+  );
+  const tools = renameClashingTools(enabledTools);
 
   // The generated file inlines the runtime as TypeScript source. This module runs from
   // src/ in the tests and from dist/ after a build. Both resolve ../src/runtime.ts.
@@ -115,10 +138,6 @@ export const codegen = async (opts: CodegenOpts) => {
     `;
 
   tools.forEach((tool) => {
-    if (opts.isActionsEnabled && !isActionsEnabled(opts.isActionsEnabled, tool)) {
-      return;
-    }
-
     // Derive MCP tool annotations from the HTTP method: GET/HEAD are read-only,
     // DELETE is destructive, GET/HEAD/PUT/DELETE are idempotent per HTTP
     // semantics (POST is not). openWorldHint is always false: this server only
