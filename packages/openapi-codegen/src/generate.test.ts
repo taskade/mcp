@@ -49,6 +49,25 @@ describe('generateMcpTools end-to-end flow', () => {
   });
 });
 
+describe('generateMcpTools without operationIds', () => {
+  it('registers every method of a path as a tool of its own', async () => {
+    const file = outputFile('no-ids.generated.ts');
+    const operation = { responses: { '200': { description: 'ok' } } };
+    const paths = { '/things': { get: operation, post: operation } };
+    const specPath = writeSpec('no-ids.json', { ...BASE_SPEC, paths });
+    await generateMcpTools({ specPath, outputPath: file, allowOperations: ['things'] });
+
+    const { registerTools } = await import(pathToFileURL(file).href);
+    const server = new McpServer({ name: 'things', version: '1.0.0' });
+    registerTools(server, { baseUrl: 'https://api.example.com' });
+    const client = await connect(server);
+
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name)).toEqual(['thingsGet', 'thingsPost']);
+    await client.close();
+  });
+});
+
 describe('generateMcpTools allowOperations', () => {
   it('generates only the operations in the list', async () => {
     const output = await generateMcpTools({

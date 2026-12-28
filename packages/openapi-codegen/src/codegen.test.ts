@@ -152,6 +152,53 @@ describe('codegen operation filter', () => {
   });
 });
 
+describe('codegen tool names without operationIds', () => {
+  const operation = { responses: {} };
+  const generate = (paths: object, opts = {}) =>
+    codegen({ document: { ...document, paths } as OpenAPIV3.Document, ...opts });
+  const users = {
+    '/users': { get: operation, post: operation },
+    '/users/{id}': { delete: operation },
+    '/teams/{id}': { get: operation },
+  };
+
+  it('gives tools that derive the same name their path params and method back', async () => {
+    expect(toolNames(await generate(users))).toEqual([
+      'usersGet',
+      'usersPost',
+      'usersIdDelete',
+      'teams',
+    ]);
+  });
+
+  it('keeps the short name when the filter leaves one of them', async () => {
+    const output = await generate(users, {
+      isActionsEnabled: (name: string, method: string) => name === 'users' && method === 'get',
+      actions: { users: { description: 'List the users' } },
+    });
+
+    expect(toolNames(output)).toEqual(['users']);
+    expect(output).toContain('"List the users"');
+  });
+
+  it('never changes an operationId', async () => {
+    const output = await generate({
+      '/users': { get: operation, post: { ...operation, operationId: 'users' } },
+    });
+
+    expect(toolNames(output)).toEqual(['usersGet', 'users']);
+  });
+
+  it('leaves the punctuation of a path out of the name', async () => {
+    const output = await generate({
+      '/jobs/{name}': { get: operation },
+      '/jobs/{name}:cancel': { post: operation },
+    });
+
+    expect(toolNames(output)).toEqual(['jobsNameGet', 'jobsNameCancelPost']);
+  });
+});
+
 describe('codegen tool titles', () => {
   it('sets the action title at the top level and keeps it in the annotations', async () => {
     const TITLE = 'List "All" Things';

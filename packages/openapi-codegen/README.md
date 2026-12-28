@@ -148,6 +148,10 @@ await generateMcpTools({
 
 A list that names an operation the spec does not have is an error, so a typo does not drop a tool without notice.
 
+The name of an operation is its `operationId`. Without one, it comes from the path: `GET /users/search` is `usersSearch`. `GET /users`, `POST /users` and `DELETE /users/{id}` are all `users`, so a list with `users` allows all three. To pick one of them, use a function and check the method.
+
+Tools need names of their own. If a derived name is also the name of another allowed operation, the tool gets the path parameters and the method as well: `usersGet`, `usersPost` and `usersIdDelete`. `responseNormalizers` takes these names. If such a name is taken too, give the operation an `operationId`.
+
 ### Register the tools
 
 ```ts
