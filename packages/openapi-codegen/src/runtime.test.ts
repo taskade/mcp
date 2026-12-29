@@ -52,6 +52,37 @@ describe('prepareToolCallOperation', () => {
     expect(result.url).toBe('/files/.../.env/v1..2/%252e%252e');
   });
 
+  it.each([
+    ['an empty string', { projectId: 'p1', taskId: '' }],
+    ['undefined', { projectId: 'p1', taskId: undefined }],
+    ['null', { projectId: 'p1', taskId: null }],
+    ['an omitted key', { projectId: 'p1' }],
+  ])('refuses a path parameter with %s', (_label, input) => {
+    expect(() =>
+      prepareToolCallOperation({
+        name: 'taskDelete',
+        path: '/projects/{projectId}/tasks/{taskId}',
+        method: 'DELETE',
+        input,
+        pathParamKeys: ['projectId', 'taskId'],
+        queryParamKeys: [],
+      }),
+    ).toThrow('Path parameter "taskId" cannot be empty');
+  });
+
+  it('keeps non-empty path parameters including 0 and whitespace', () => {
+    const result = prepareToolCallOperation({
+      name: 'itemGet',
+      path: '/items/{num}/{zero}/{padded}/{space}',
+      method: 'GET',
+      input: { num: 0, zero: '0', padded: ' a ', space: ' ' },
+      pathParamKeys: ['num', 'zero', 'padded', 'space'],
+      queryParamKeys: [],
+    });
+
+    expect(result.url).toBe('/items/0/0/%20a%20/%20');
+  });
+
   it('omits the body and content-type when there are no body params', () => {
     const result = prepareToolCallOperation({
       name: 'projectGet',
@@ -380,6 +411,46 @@ describe('OpenAPIToolRuntimeConfig.executeToolCall with a dot segment path param
         {
           type: 'text',
           text: `Tool "taskGet" failed: Path parameter "projectId" cannot be "${value}"`,
+        },
+      ]);
+      expect(seenUrls).toEqual([]);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
+
+describe('OpenAPIToolRuntimeConfig.executeToolCall with an empty path parameter', () => {
+  it.each([
+    ['a trailing empty parameter', { projectId: 'p1', taskId: '' }, 'taskId'],
+    ['a middle empty parameter', { projectId: '', taskId: 't1' }, 'projectId'],
+  ])('returns an error for %s and sends no request', async (_label, input, expectedKey) => {
+    const seenUrls: Array<string | undefined> = [];
+
+    const server = createServer((req, res) => {
+      seenUrls.push(req.url);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{}');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+    try {
+      const { port } = server.address() as AddressInfo;
+      const config = new OpenAPIToolRuntimeConfig({ url: `http://127.0.0.1:${port}` });
+      const result = await config.executeToolCall({
+        name: 'taskDelete',
+        path: '/projects/{projectId}/tasks/{taskId}',
+        method: 'DELETE',
+        input,
+        pathParamKeys: ['projectId', 'taskId'],
+        queryParamKeys: [],
+      });
+
+      expect(result.isError).toBe(true);
+      expect(result.content).toEqual([
+        {
+          type: 'text',
+          text: `Tool "taskDelete" failed: Path parameter "${expectedKey}" cannot be empty`,
         },
       ]);
       expect(seenUrls).toEqual([]);
