@@ -81,6 +81,11 @@ export const prepareToolCallOperation = (
 
   for (const paramKey of pathParamKeys) {
     const value = encodeURIComponent(pathParams[paramKey] ?? '');
+    // An empty path parameter drops its segment from the URL (for example `/projects/p1/tasks/`
+    // or `/projects//tasks/t1`), so the request can hit a different path than the operation's.
+    if (value === '') {
+      throw new Error(`Path parameter "${paramKey}" cannot be empty`);
+    }
     // encodeURIComponent leaves "." and ".." as they are, and a URL parser resolves them as
     // dot segments, so the request would go to a different path than the operation's.
     if (value === '.' || value === '..') {
