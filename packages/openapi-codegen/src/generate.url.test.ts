@@ -389,4 +389,88 @@ describe('generateMcpTools URL redirects, size limits, timeout and OpenAPI $ref 
     const err = await rejection(`${badExampleRefServer.origin}/openapi.json`);
     expect(err.message).toContain('has a $ref to another document.');
   });
+
+  it('does not dereference literal internal $ref strings in examples, defaults, enums or extensions', async () => {
+    const specWithInternalLiteralRefs = {
+      openapi: '3.0.0',
+      info: { title: 'Internal Literal Ref API', version: '1.0.0' },
+      'x-vendor': { $ref: '#/not-a-real-pointer' },
+      components: {
+        schemas: {
+          RealComponent: { type: 'string', description: 'REAL_COMPONENT_DESC' },
+        },
+        examples: {
+          LiteralExample: {
+            summary: 'Example holding a literal pointer',
+            value: { $ref: '#/components/schemas/RealComponent' },
+          },
+        },
+      },
+      paths: {
+        '/pointers': {
+          post: {
+            operationId: 'inspectPointer',
+            parameters: [
+              {
+                name: 'hint',
+                in: 'query',
+                schema: {
+                  type: 'object',
+                  default: { $ref: '#/components/schemas/RealComponent' },
+                  enum: [{ $ref: '#/not-a-real-pointer' }],
+                },
+                example: { $ref: '#/not-a-real-pointer' },
+                examples: {
+                  viaRef: { $ref: '#/components/examples/LiteralExample' },
+                },
+              },
+              {
+                name: 'fallbackPointer',
+                in: 'query',
+                schema: {
+                  type: 'object',
+                  default: { $ref: '#/not-a-real-pointer' },
+                },
+              },
+            ],
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  example: { $ref: '#/components/schemas/RealComponent' },
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      example: { $ref: '#/components/schemas/RealComponent' },
+                    },
+                    required: ['example'],
+                  },
+                },
+              },
+            },
+            responses: {
+              '200': {
+                description: 'ok',
+                content: {
+                  'application/json': {
+                    schema: { type: 'object' },
+                    example: { $ref: '#/not-a-real-pointer' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    const { origin } = await serve(specWithInternalLiteralRefs);
+    const output = await generateMcpTools({ specPath: `${origin}/openapi.json` });
+    expect(toolNames(output)).toEqual(['inspectPointer']);
+    // Real schema ref under properties.example still dereferences.
+    expect(output).toContain('REAL_COMPONENT_DESC');
+    // Literal default/enum $ref strings survive verbatim without failing or resolving.
+    expect(output).toContain('{ $ref: "#/components/schemas/RealComponent" }');
+    expect(output).toContain('{ $ref: "#/not-a-real-pointer" }');
+  });
 });

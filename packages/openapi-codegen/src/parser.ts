@@ -7,6 +7,7 @@ import {
   isOperation,
   isParameterObject,
   isRequestBodyObject,
+  isUnsatisfiableSchema,
   normalizeAllOf,
 } from './openapi.js';
 
@@ -29,13 +30,16 @@ export type ParsedTool = {
  * root or param-only path (`/`, `/{id}`). Specs that DO provide `operationId` (e.g.
  * Taskade v1) are unaffected.
  */
-export const deriveToolName = (method: string, path: string): string => {
-  const words = path
+const derivePathWords = (path: string): string[] =>
+  path
     .split('/')
     .filter((segment) => segment && !segment.startsWith('{'))
     .join('-')
     .split(/[-_]/)
     .filter(Boolean);
+
+export const deriveToolName = (method: string, path: string): string => {
+  const words = derivePathWords(path);
 
   if (words.length === 0) {
     return method.toLowerCase();
@@ -50,6 +54,104 @@ export const deriveToolName = (method: string, path: string): string => {
     .join('');
 };
 
+const deriveToolNameWithMethod = (method: string, path: string): string => {
+  const base = deriveToolName(method, path);
+  if (derivePathWords(path).length === 0) {
+    return base;
+  }
+  return `${method.toLowerCase()}${base.charAt(0).toUpperCase()}${base.slice(1)}`;
+};
+
+const isObjectSchema = (schema: IJsonSchema): boolean =>
+  Array.isArray(schema.type) ? schema.type.includes('object') : schema.type === 'object';
+
+const isNullOnlyBranch = (branch: unknown): branch is IJsonSchema =>
+  typeof branch === 'object' &&
+  branch != null &&
+  (branch as IJsonSchema).type === 'null' &&
+  Object.keys(branch as Record<string, unknown>).every(
+    (key) => key === 'type' || key === 'description' || key === 'title',
+  );
+
+const unwrapNullableBranch = (schema: IJsonSchema): IJsonSchema | undefined => {
+  let current: IJsonSchema | undefined = schema;
+  const seen = new Set<object>();
+  while (current && !seen.has(current)) {
+    seen.add(current);
+    if (!Array.isArray(current.anyOf)) {
+      return isUnsatisfiableSchema(current) ? undefined : current;
+    }
+    const satisfiable: IJsonSchema[] = current.anyOf.filter(
+      (branch): branch is IJsonSchema =>
+        typeof branch === 'object' && branch != null && !isUnsatisfiableSchema(branch),
+    );
+    const nullBranches = satisfiable.filter(isNullOnlyBranch);
+    const nonNullBranches: IJsonSchema[] = satisfiable.filter(
+      (branch) => !isNullOnlyBranch(branch),
+    );
+    if ((nullBranches.length === 1 || nullBranches.length === 0) && nonNullBranches.length === 1) {
+      current = nonNullBranches[0];
+      continue;
+    }
+    return undefined;
+  }
+  return undefined;
+};
+
+const collectObjectBodyFields = (
+  schema: IJsonSchema,
+  ancestors = new Set<object>(),
+): { properties: Record<string, IJsonSchema>; required: string[] } | undefined => {
+  if (!schema || typeof schema !== 'object' || ancestors.has(schema)) {
+    return undefined;
+  }
+  const unwrapped = unwrapNullableBranch(schema);
+  if (!unwrapped || ancestors.has(unwrapped)) {
+    return undefined;
+  }
+
+  const nextAncestors = new Set(ancestors);
+  nextAncestors.add(schema);
+  nextAncestors.add(unwrapped);
+
+  const properties: Record<string, IJsonSchema> = {};
+  const required = new Set<string>();
+  let foundObject = false;
+
+  if (isObjectSchema(unwrapped)) {
+    foundObject = true;
+    if (unwrapped.properties) {
+      for (const [propName, propSchema] of Object.entries(unwrapped.properties)) {
+        properties[propName] = propSchema as IJsonSchema;
+      }
+    }
+    if (Array.isArray(unwrapped.required)) {
+      for (const key of unwrapped.required) {
+        required.add(key);
+      }
+    }
+  }
+
+  if (Array.isArray(unwrapped.allOf)) {
+    for (const member of unwrapped.allOf) {
+      if (typeof member !== 'object' || member == null) {
+        continue;
+      }
+      const extracted = collectObjectBodyFields(member as IJsonSchema, nextAncestors);
+      if (!extracted) {
+        continue;
+      }
+      foundObject = true;
+      Object.assign(properties, extracted.properties);
+      for (const key of extracted.required) {
+        required.add(key);
+      }
+    }
+  }
+
+  return foundObject ? { properties, required: Array.from(required) } : undefined;
+};
+
 export const parseOpenApi = (
   paths: OpenAPIV3_1.PathsObject | OpenAPIV3.PathsObject | OpenAPIV2.PathsObject,
 ): ParsedTool[] => {
@@ -60,11 +162,12 @@ export const parseOpenApi = (
       return;
     }
 
-    Object.entries(value).forEach(([method, operation]) => {
-      if (!isOperation(method, operation)) {
-        return;
-      }
+    const operations = Object.entries(value).filter(
+      (entry): entry is [string, OpenAPIV3.OperationObject] => isOperation(entry[0], entry[1]),
+    );
+    const hasMultipleOperations = operations.length > 1;
 
+    operations.forEach(([method, operation]) => {
       const inputSchema: IJsonSchema = {
         type: 'object',
         properties: {},
@@ -129,46 +232,18 @@ export const parseOpenApi = (
 
             // A request body marked `nullable: true` is rewritten by
             // convertOpenApiSchemaToJsonSchema to `type: ['object', 'null']` (or
-            // `anyOf: [objectSchema, { type: 'null' }]` when combined with `allOf`), so a
-            // strict `=== 'object'` check would skip it and emit a parameterless tool (e.g.
-            // v2's promptAgent). Accept an object type whether scalar or in a nullable union.
-            const isObjectSchema = (s: IJsonSchema) =>
-              Array.isArray(s.type) ? s.type.includes('object') : s.type === 'object';
-            const isNullOnlyBranch = (branch: unknown): branch is IJsonSchema =>
-              typeof branch === 'object' &&
-              branch != null &&
-              (branch as IJsonSchema).type === 'null' &&
-              Object.keys(branch as Record<string, unknown>).every(
-                (key) => key === 'type' || key === 'description' || key === 'title',
-              );
-            const nullableAllOfObjectBranch = (() => {
-              if (!Array.isArray(bodySchema.anyOf) || bodySchema.anyOf.length !== 2) {
-                return undefined;
-              }
-              const nullBranches = bodySchema.anyOf.filter(isNullOnlyBranch);
-              const nonNullBranches = bodySchema.anyOf.filter(
-                (branch): branch is IJsonSchema =>
-                  typeof branch === 'object' && branch != null && !isNullOnlyBranch(branch),
-              );
-              return nullBranches.length === 1 && nonNullBranches.length === 1
-                ? nonNullBranches[0]
-                : undefined;
-            })();
-            const resolvedObjectBody = isObjectSchema(bodySchema)
-              ? bodySchema
-              : nullableAllOfObjectBranch && isObjectSchema(nullableAllOfObjectBranch)
-                ? nullableAllOfObjectBranch
-                : undefined;
+            // `anyOf: [objectSchema, { type: 'null' }]` when combined with `allOf`).
+            // Resolve object fields through nullable wrappers and retained `allOf`
+            // compositions after discarding unsatisfiable branches, while leaving
+            // genuine multi-object `anyOf` unions untouched.
+            const resolvedObjectBody = collectObjectBodyFields(bodySchema);
 
-            if (resolvedObjectBody && resolvedObjectBody.properties) {
+            if (resolvedObjectBody) {
               for (const [name, propSchema] of Object.entries(resolvedObjectBody.properties)) {
                 inputSchema.properties![name] = propSchema;
               }
 
-              if (
-                Array.isArray(resolvedObjectBody.required) &&
-                resolvedObjectBody.required.length > 0
-              ) {
+              if (resolvedObjectBody.required.length > 0) {
                 const merged = new Set([
                   ...(inputSchema.required ?? []),
                   ...resolvedObjectBody.required,
@@ -205,7 +280,11 @@ export const parseOpenApi = (
       }
 
       tools.push({
-        name: operation.operationId ?? deriveToolName(method, path),
+        name:
+          operation.operationId ??
+          (hasMultipleOperations
+            ? deriveToolNameWithMethod(method, path)
+            : deriveToolName(method, path)),
         method: method,
         path: path,
         description: operation.description ?? operation.summary ?? '',

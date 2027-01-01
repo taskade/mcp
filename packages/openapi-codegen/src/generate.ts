@@ -1,4 +1,5 @@
 import { dereference, parse } from '@readme/openapi-parser';
+import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -59,6 +60,399 @@ const safeUrl = (text: string) => {
   }
 };
 
+const SCHEMA_SINGLE_KEYS = [
+  'not',
+  'additionalProperties',
+  'additionalItems',
+  'contains',
+  'propertyNames',
+  'unevaluatedItems',
+  'unevaluatedProperties',
+  'contentSchema',
+  'if',
+  'then',
+  'else',
+] as const;
+
+const SCHEMA_ARRAY_OR_SINGLE_KEYS = ['items', 'allOf', 'anyOf', 'oneOf', 'prefixItems'] as const;
+
+const SCHEMA_MAP_KEYS = [
+  'properties',
+  'patternProperties',
+  'dependentSchemas',
+  '$defs',
+  'definitions',
+] as const;
+
+const SCHEMA_LITERAL_KEYS = new Set(['example', 'default', 'const', 'enum', 'examples']);
+
+const createRefMaskKey = (): string => `__literal_ref_${crypto.randomBytes(16).toString('hex')}__`;
+
+/**
+ * Protects literal `$ref` strings inside examples, defaults, const/enum values, and
+ * vendor extensions from being resolved or rejected by `$RefParser.dereference`.
+ * Returns a copy with literal `$ref` properties renamed to `maskKey`.
+ */
+const maskLiteralRefs = (document: unknown, maskKey: string): unknown => {
+  if (!isRecord(document)) {
+    return document;
+  }
+
+  const maskedLiterals = new Map<object, unknown>();
+  const maskLiteralValue = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      const existing = maskedLiterals.get(value);
+      if (existing !== undefined) {
+        return existing;
+      }
+      const copy: unknown[] = [];
+      maskedLiterals.set(value, copy);
+      for (const item of value) {
+        copy.push(maskLiteralValue(item));
+      }
+      return copy;
+    }
+    if (!isRecord(value)) {
+      return value;
+    }
+    const existing = maskedLiterals.get(value);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const copy: Record<string, unknown> = {};
+    maskedLiterals.set(value, copy);
+    for (const [key, entry] of Object.entries(value)) {
+      if (key === '$ref' && typeof entry === 'string') {
+        copy[maskKey] = entry;
+      } else {
+        copy[key] = maskLiteralValue(entry);
+      }
+    }
+    return copy;
+  };
+
+  const mapObject = (
+    value: unknown,
+    memo: Map<object, Record<string, unknown>>,
+    transform: (key: string, entry: unknown) => unknown,
+  ): unknown => {
+    if (!isRecord(value)) {
+      return value;
+    }
+    const existing = memo.get(value);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const copy: Record<string, unknown> = {};
+    memo.set(value, copy);
+    for (const [key, entry] of Object.entries(value)) {
+      copy[key] = transform(key, entry);
+    }
+    return copy;
+  };
+
+  const schemaMemo = new Map<object, Record<string, unknown>>();
+  const mapMemos = new Map<string, Map<object, Record<string, unknown>>>();
+  const exampleMemo = new Map<object, Record<string, unknown>>();
+  const mediaMemo = new Map<object, Record<string, unknown>>();
+  const encodingMemo = new Map<object, Record<string, unknown>>();
+  const paramMemo = new Map<object, Record<string, unknown>>();
+  const bodyMemo = new Map<object, Record<string, unknown>>();
+  const responseMemo = new Map<object, Record<string, unknown>>();
+  const callbackMemo = new Map<object, Record<string, unknown>>();
+  const operationMemo = new Map<object, Record<string, unknown>>();
+  const pathItemMemo = new Map<object, Record<string, unknown>>();
+  const componentsMemo = new Map<object, Record<string, unknown>>();
+  const genericExtMemo = new Map<object, Record<string, unknown>>();
+  const rootMemo = new Map<object, Record<string, unknown>>();
+
+  const getMapMemo = (role: string): Map<object, Record<string, unknown>> => {
+    let memo = mapMemos.get(role);
+    if (!memo) {
+      memo = new Map();
+      mapMemos.set(role, memo);
+    }
+    return memo;
+  };
+
+  const maskExtensionsOnly = (value: unknown): unknown =>
+    mapObject(value, genericExtMemo, (key, entry) =>
+      key.startsWith('x-') ? maskLiteralValue(entry) : entry,
+    );
+
+  const maskRecordValues = (
+    value: unknown,
+    role: string,
+    mapper: (entry: unknown) => unknown,
+  ): unknown => mapObject(value, getMapMemo(role), (_key, entry) => mapper(entry));
+
+  const maskNonExtRecordValues = (
+    value: unknown,
+    role: string,
+    mapper: (entry: unknown) => unknown,
+  ): unknown =>
+    mapObject(value, getMapMemo(role), (key, entry) =>
+      key.startsWith('x-') ? maskLiteralValue(entry) : mapper(entry),
+    );
+
+  const maskExampleObject = (value: unknown): unknown =>
+    mapObject(value, exampleMemo, (key, entry) => {
+      if (
+        key.startsWith('x-') ||
+        (key === 'value' &&
+          typeof value === 'object' &&
+          value != null &&
+          typeof (value as Record<string, unknown>).$ref !== 'string')
+      ) {
+        return maskLiteralValue(entry);
+      }
+      return entry;
+    });
+
+  const maskSchema = (value: unknown): unknown =>
+    mapObject(value, schemaMemo, (key, entry) => {
+      if (key.startsWith('x-') || SCHEMA_LITERAL_KEYS.has(key)) {
+        return maskLiteralValue(entry);
+      }
+      if ((SCHEMA_SINGLE_KEYS as readonly string[]).includes(key)) {
+        return maskSchema(entry);
+      }
+      if ((SCHEMA_ARRAY_OR_SINGLE_KEYS as readonly string[]).includes(key)) {
+        return Array.isArray(entry) ? entry.map(maskSchema) : maskSchema(entry);
+      }
+      if ((SCHEMA_MAP_KEYS as readonly string[]).includes(key)) {
+        return maskRecordValues(entry, `schema-map:${key}`, maskSchema);
+      }
+      if (key === 'dependencies' && isRecord(entry)) {
+        return maskRecordValues(entry, 'schema-dependencies', (dep) =>
+          Array.isArray(dep) ? dep : maskSchema(dep),
+        );
+      }
+      return entry;
+    });
+
+  const maskMediaType = (value: unknown): unknown =>
+    mapObject(value, mediaMemo, (key, entry) => {
+      if (key.startsWith('x-') || key === 'example') {
+        return maskLiteralValue(entry);
+      }
+      if (key === 'schema') {
+        return maskSchema(entry);
+      }
+      if (key === 'examples') {
+        return maskRecordValues(entry, 'examples', maskExampleObject);
+      }
+      if (key === 'encoding') {
+        return maskRecordValues(entry, 'encoding', (enc) =>
+          mapObject(enc, encodingMemo, (encKey, encVal) => {
+            if (encKey.startsWith('x-')) {
+              return maskLiteralValue(encVal);
+            }
+            if (encKey === 'headers') {
+              return maskRecordValues(encVal, 'headers', maskParameterOrHeader);
+            }
+            return encVal;
+          }),
+        );
+      }
+      return entry;
+    });
+
+  function maskParameterOrHeader(value: unknown): unknown {
+    return mapObject(value, paramMemo, (key, entry) => {
+      if (key.startsWith('x-') || key === 'example') {
+        return maskLiteralValue(entry);
+      }
+      if (key === 'schema' || key === 'items') {
+        return maskSchema(entry);
+      }
+      if (key === 'examples') {
+        return maskRecordValues(entry, 'examples', maskExampleObject);
+      }
+      if (key === 'content') {
+        return maskRecordValues(entry, 'content', maskMediaType);
+      }
+      return entry;
+    });
+  }
+
+  const maskRequestBody = (value: unknown): unknown =>
+    mapObject(value, bodyMemo, (key, entry) => {
+      if (key.startsWith('x-')) {
+        return maskLiteralValue(entry);
+      }
+      if (key === 'content') {
+        return maskRecordValues(entry, 'content', maskMediaType);
+      }
+      return entry;
+    });
+
+  const maskResponse = (value: unknown): unknown =>
+    mapObject(value, responseMemo, (key, entry) => {
+      if (key.startsWith('x-') || key === 'examples') {
+        return maskLiteralValue(entry);
+      }
+      if (key === 'schema') {
+        return maskSchema(entry);
+      }
+      if (key === 'headers') {
+        return maskRecordValues(entry, 'headers', maskParameterOrHeader);
+      }
+      if (key === 'content') {
+        return maskRecordValues(entry, 'content', maskMediaType);
+      }
+      if (key === 'links') {
+        return maskRecordValues(entry, 'links', maskExtensionsOnly);
+      }
+      return entry;
+    });
+
+  const maskCallback = (value: unknown): unknown =>
+    mapObject(value, callbackMemo, (key, entry) => {
+      if (key.startsWith('x-')) {
+        return maskLiteralValue(entry);
+      }
+      return key === '$ref' ? entry : maskPathItem(entry);
+    });
+
+  const maskOperation = (value: unknown): unknown =>
+    mapObject(value, operationMemo, (key, entry) => {
+      if (key.startsWith('x-')) {
+        return maskLiteralValue(entry);
+      }
+      if (key === 'parameters') {
+        return Array.isArray(entry) ? entry.map(maskParameterOrHeader) : entry;
+      }
+      if (key === 'requestBody') {
+        return maskRequestBody(entry);
+      }
+      if (key === 'responses') {
+        return maskNonExtRecordValues(entry, 'responses', maskResponse);
+      }
+      if (key === 'callbacks') {
+        return maskNonExtRecordValues(entry, 'callbacks', maskCallback);
+      }
+      if (key === 'servers') {
+        return Array.isArray(entry) ? entry.map(maskExtensionsOnly) : entry;
+      }
+      if (key === 'externalDocs') {
+        return maskExtensionsOnly(entry);
+      }
+      return entry;
+    });
+
+  function maskPathItem(value: unknown): unknown {
+    return mapObject(value, pathItemMemo, (key, entry) => {
+      if (key.startsWith('x-')) {
+        return maskLiteralValue(entry);
+      }
+      if (key === 'parameters') {
+        return Array.isArray(entry) ? entry.map(maskParameterOrHeader) : entry;
+      }
+      if (key === 'servers') {
+        return Array.isArray(entry) ? entry.map(maskExtensionsOnly) : entry;
+      }
+      if ((PATH_ITEM_METHODS as readonly string[]).includes(key)) {
+        return maskOperation(entry);
+      }
+      return entry;
+    });
+  }
+
+  return mapObject(document, rootMemo, (key, entry) => {
+    if (key.startsWith('x-')) {
+      return maskLiteralValue(entry);
+    }
+    if (key === 'paths' || key === 'webhooks') {
+      return maskNonExtRecordValues(entry, key, maskPathItem);
+    }
+    if (key === 'components') {
+      return mapObject(entry, componentsMemo, (compKey, compVal) => {
+        if (compKey.startsWith('x-')) {
+          return maskLiteralValue(compVal);
+        }
+        switch (compKey) {
+          case 'schemas':
+            return maskRecordValues(compVal, 'comp-schemas', maskSchema);
+          case 'responses':
+            return maskRecordValues(compVal, 'comp-responses', maskResponse);
+          case 'parameters':
+          case 'headers':
+            return maskRecordValues(compVal, `comp-${compKey}`, maskParameterOrHeader);
+          case 'examples':
+            return maskRecordValues(compVal, 'comp-examples', maskExampleObject);
+          case 'requestBodies':
+            return maskRecordValues(compVal, 'comp-requestBodies', maskRequestBody);
+          case 'links':
+          case 'securitySchemes':
+            return maskRecordValues(compVal, `comp-${compKey}`, maskExtensionsOnly);
+          case 'callbacks':
+            return maskRecordValues(compVal, 'comp-callbacks', maskCallback);
+          case 'pathItems':
+            return maskRecordValues(compVal, 'comp-pathItems', maskPathItem);
+          default:
+            return compVal;
+        }
+      });
+    }
+    if (key === 'definitions') {
+      return maskRecordValues(entry, 'definitions', maskSchema);
+    }
+    if (key === 'parameters') {
+      return maskRecordValues(entry, 'root-parameters', maskParameterOrHeader);
+    }
+    if (key === 'responses') {
+      return maskRecordValues(entry, 'root-responses', maskResponse);
+    }
+    if (key === 'securityDefinitions') {
+      return maskRecordValues(entry, 'root-securityDefinitions', maskExtensionsOnly);
+    }
+    if (key === 'info' || key === 'externalDocs') {
+      return maskExtensionsOnly(entry);
+    }
+    if (key === 'servers' || key === 'tags') {
+      return Array.isArray(entry) ? entry.map(maskExtensionsOnly) : entry;
+    }
+    return entry;
+  });
+};
+
+const restoreLiteralRefs = (document: unknown, maskKey: string): unknown => {
+  const seen = new Map<object, unknown>();
+  const restore = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      const existing = seen.get(value);
+      if (existing !== undefined) {
+        return existing;
+      }
+      const copy: unknown[] = [];
+      seen.set(value, copy);
+      for (const item of value) {
+        copy.push(restore(item));
+      }
+      return copy;
+    }
+    if (!isRecord(value)) {
+      return value;
+    }
+    const existing = seen.get(value);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const copy: Record<string, unknown> = {};
+    seen.set(value, copy);
+    for (const [key, entry] of Object.entries(value)) {
+      if (key === maskKey) {
+        copy.$ref = entry;
+      } else {
+        copy[key] = restore(entry);
+      }
+    }
+    return copy;
+  };
+  return restore(document);
+};
+
 /**
  * Checks only the reference-bearing positions of OpenAPI 2.0 / 3.0 / 3.1 so that literal
  * `$ref` keys inside examples, defaults, const/enum values, vendor extensions, or object
@@ -88,36 +482,18 @@ const hasOpenApiRef = (document: unknown): boolean => {
     if (hasRefProp(node)) {
       return true;
     }
-    for (const key of [
-      'not',
-      'additionalProperties',
-      'additionalItems',
-      'contains',
-      'propertyNames',
-      'unevaluatedItems',
-      'unevaluatedProperties',
-      'contentSchema',
-      'if',
-      'then',
-      'else',
-    ]) {
+    for (const key of SCHEMA_SINGLE_KEYS) {
       if (inSchema(node[key])) {
         return true;
       }
     }
-    for (const key of ['items', 'allOf', 'anyOf', 'oneOf', 'prefixItems']) {
+    for (const key of SCHEMA_ARRAY_OR_SINGLE_KEYS) {
       const value = node[key];
       if (Array.isArray(value) ? value.some(inSchema) : inSchema(value)) {
         return true;
       }
     }
-    for (const key of [
-      'properties',
-      'patternProperties',
-      'dependentSchemas',
-      '$defs',
-      'definitions',
-    ]) {
+    for (const key of SCHEMA_MAP_KEYS) {
       const map = node[key];
       if (isRecord(map) && Object.values(map).some(inSchema)) {
         return true;
@@ -441,9 +817,12 @@ const loadSpec = async (
     try {
       const text = await downloadSpecText(specPath, urlOpts);
       const rawDocument = await parseSpecText(text);
-      return (await dereference(rawDocument, {
+      const maskKey = createRefMaskKey();
+      const maskedDocument = maskLiteralRefs(rawDocument, maskKey) as OpenApiDocument;
+      const dereferenced = await dereference(maskedDocument, {
         resolve: { file: false, external: false },
-      })) as OpenApiDocument;
+      });
+      return restoreLiteralRefs(dereferenced, maskKey) as OpenApiDocument;
     } catch (error) {
       if (error instanceof UrlPolicyError) {
         throw new Error(error.message);

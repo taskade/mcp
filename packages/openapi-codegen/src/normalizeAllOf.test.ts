@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { convertOpenApiSchemaToJsonSchema, normalizeAllOf } from './openapi';
+import { convertOpenApiSchemaToJsonSchema, isUnsatisfiableSchema, normalizeAllOf } from './openapi';
 
 describe('normalizeAllOf', () => {
   it('merges plain allOf object members into a single object schema', () => {
@@ -148,5 +148,77 @@ describe('normalizeAllOf', () => {
       properties: { id: { type: 'string' } },
       required: ['id'],
     });
+  });
+
+  it('discards impossible object/null branches when distributing nested nullable allOf', () => {
+    const converted = convertOpenApiSchemaToJsonSchema({
+      allOf: [
+        {
+          nullable: true,
+          allOf: [{ type: 'object', properties: { a: { type: 'string' } }, required: ['a'] }],
+        },
+        {
+          type: 'object',
+          properties: { b: { type: 'number' } },
+          required: ['b'],
+        },
+      ],
+    } as never);
+
+    const out = normalizeAllOf(converted);
+    expect(out).toEqual({
+      type: 'object',
+      properties: { b: { type: 'number' }, a: { type: 'string' } },
+      required: ['b', 'a'],
+    });
+  });
+
+  it('discards impossible enum/null branches when distributing nullable allOf', () => {
+    const converted = convertOpenApiSchemaToJsonSchema({
+      allOf: [
+        {
+          nullable: true,
+          allOf: [
+            { type: 'object', properties: { status: { type: 'string' } }, required: ['status'] },
+          ],
+        },
+        { enum: [{ status: 'ok' }] },
+      ],
+    } as never);
+
+    const out = normalizeAllOf(converted);
+    expect(out.anyOf).toBeUndefined();
+    expect(out.allOf).toEqual([
+      { enum: [{ status: 'ok' }] },
+      { type: 'object', properties: { status: { type: 'string' } }, required: ['status'] },
+    ]);
+  });
+
+  it('detects unsatisfiable type and literal intersections while allowing integer within number', () => {
+    expect(
+      isUnsatisfiableSchema({
+        allOf: [{ type: 'object' }, { type: 'null' }],
+      } as never),
+    ).toBe(true);
+    expect(
+      isUnsatisfiableSchema({
+        allOf: [{ type: 'null' }, { enum: [{ status: 'ok' }] }],
+      } as never),
+    ).toBe(true);
+    expect(
+      isUnsatisfiableSchema({
+        allOf: [{ type: 'number' }, { type: 'integer' }],
+      } as never),
+    ).toBe(false);
+    expect(
+      isUnsatisfiableSchema({
+        allOf: [{ type: 'string' }, { const: 'ok' }],
+      } as never),
+    ).toBe(false);
+    expect(
+      isUnsatisfiableSchema({
+        allOf: [{ type: 'null' }, { const: 'ok' }],
+      } as never),
+    ).toBe(true);
   });
 });

@@ -350,4 +350,133 @@ describe('parseOpenApi parameter descriptions', () => {
     expect(tools[0].inputSchema.properties).toHaveProperty('b');
     expect((tools[0].inputSchema.required ?? []).sort()).toEqual(['a', 'b']);
   });
+
+  it('disambiguates fallback names by method when multiple operations share a path without operationIds', () => {
+    const tools = parseOpenApi({
+      '/things/{id}': {
+        get: { responses: { '200': { description: 'ok' } } },
+        head: { responses: { '200': { description: 'exists' } } },
+      },
+      '/onlyHead/{id}': {
+        head: { responses: { '200': { description: 'exists' } } },
+      },
+      '/': {
+        get: { responses: { '200': { description: 'root get' } } },
+        head: { responses: { '200': { description: 'root head' } } },
+      },
+      '/collision': {
+        get: { operationId: 'collision', responses: {} },
+        head: { responses: {} },
+      },
+    } as never);
+
+    expect(tools.map((t) => [t.method, t.path, t.name])).toEqual([
+      ['get', '/things/{id}', 'getThings'],
+      ['head', '/things/{id}', 'headThings'],
+      ['head', '/onlyHead/{id}', 'onlyHead'],
+      ['get', '/', 'get'],
+      ['head', '/', 'head'],
+      ['get', '/collision', 'collision'],
+      ['head', '/collision', 'headCollision'],
+    ]);
+  });
+
+  it('extracts fields from nullable allOf bodies that retain enum constraints', () => {
+    const tools = parseOpenApi({
+      '/status': {
+        post: {
+          operationId: 'setStatus',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  nullable: true,
+                  allOf: [
+                    {
+                      type: 'object',
+                      properties: { status: { type: 'string' } },
+                      required: ['status'],
+                    },
+                    { enum: [{ status: 'ok' }] },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+    } as never);
+
+    expect(tools[0].inputSchema.properties).toEqual({ status: { type: 'string' } });
+    expect(tools[0].inputSchema.required).toEqual(['status']);
+  });
+
+  it('extracts fields from nested nullable allOf bodies with or without outer nullable', () => {
+    const tools = parseOpenApi({
+      '/nested': {
+        post: {
+          operationId: 'nestedCreate',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  allOf: [
+                    {
+                      nullable: true,
+                      allOf: [
+                        { type: 'object', properties: { a: { type: 'string' } }, required: ['a'] },
+                      ],
+                    },
+                    {
+                      type: 'object',
+                      properties: { b: { type: 'number' } },
+                      required: ['b'],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+      '/nested-outer-nullable': {
+        post: {
+          operationId: 'nestedNullableCreate',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  nullable: true,
+                  allOf: [
+                    {
+                      nullable: true,
+                      allOf: [
+                        { type: 'object', properties: { a: { type: 'string' } }, required: ['a'] },
+                      ],
+                    },
+                    {
+                      type: 'object',
+                      properties: { b: { type: 'number' } },
+                      required: ['b'],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+    } as never);
+
+    for (const tool of tools) {
+      expect(tool.inputSchema.properties).toEqual({
+        b: { type: 'number' },
+        a: { type: 'string' },
+      });
+      expect((tool.inputSchema.required ?? []).sort()).toEqual(['a', 'b']);
+    }
+  });
 });

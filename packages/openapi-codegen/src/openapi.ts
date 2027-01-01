@@ -298,6 +298,129 @@ const isObjectLikeSchema = (schema: IJsonSchema): boolean => {
   );
 };
 
+const intersectSchemaTypes = (schemas: IJsonSchema[]): Set<string> | null => {
+  let allowed: Set<string> | null = null;
+  for (const s of schemas) {
+    if (s.type === undefined) {
+      continue;
+    }
+    const raw = Array.isArray(s.type) ? s.type : [s.type];
+    const next = new Set<string>(raw);
+    if (next.has('number')) {
+      next.add('integer');
+    }
+    if (allowed == null) {
+      allowed = next;
+    } else {
+      const intersection = new Set<string>();
+      for (const t of allowed) {
+        if (next.has(t)) {
+          intersection.add(t);
+        }
+      }
+      allowed = intersection;
+    }
+    if (allowed.size === 0) {
+      return allowed;
+    }
+  }
+  return allowed;
+};
+
+const jsonValueMatchesTypes = (value: unknown, allowed: Set<string>): boolean => {
+  if (value === undefined) {
+    return true;
+  }
+  if (value == null) {
+    return allowed.has('null');
+  }
+  if (Array.isArray(value)) {
+    return allowed.has('array');
+  }
+  switch (typeof value) {
+    case 'string':
+      return allowed.has('string');
+    case 'boolean':
+      return allowed.has('boolean');
+    case 'number':
+      return Number.isInteger(value)
+        ? allowed.has('integer') || allowed.has('number')
+        : allowed.has('number');
+    case 'object':
+      return allowed.has('object');
+    default:
+      return true;
+  }
+};
+
+const hasIncompatibleLiteralConstraint = (
+  schemas: IJsonSchema[],
+  allowed: Set<string>,
+): boolean => {
+  for (const s of schemas) {
+    if (Array.isArray(s.enum) && !s.enum.some((val) => jsonValueMatchesTypes(val, allowed))) {
+      return true;
+    }
+    if (s.const !== undefined && !jsonValueMatchesTypes(s.const, allowed)) {
+      return true;
+    }
+  }
+  return false;
+};
+
+export const isUnsatisfiableSchema = (
+  schema: IJsonSchema,
+  ancestors = new Set<object>(),
+): boolean => {
+  if (!schema || typeof schema !== 'object' || ancestors.has(schema)) {
+    return false;
+  }
+  const nextAncestors = new Set(ancestors);
+  nextAncestors.add(schema);
+
+  if (Array.isArray(schema.allOf) && schema.allOf.length > 0) {
+    if (
+      schema.allOf.some((member) => isUnsatisfiableSchema(member as IJsonSchema, nextAncestors))
+    ) {
+      return true;
+    }
+    const members = [schema, ...(schema.allOf as IJsonSchema[])];
+    const allowed = intersectSchemaTypes(members);
+    if (
+      allowed != null &&
+      (allowed.size === 0 || hasIncompatibleLiteralConstraint(members, allowed))
+    ) {
+      return true;
+    }
+  }
+
+  if (schema.type !== undefined) {
+    const allowed = intersectSchemaTypes([schema]);
+    if (
+      allowed != null &&
+      (allowed.size === 0 || hasIncompatibleLiteralConstraint([schema], allowed))
+    ) {
+      return true;
+    }
+  }
+
+  if (
+    Array.isArray(schema.anyOf) &&
+    schema.anyOf.length > 0 &&
+    schema.anyOf.every((branch) => isUnsatisfiableSchema(branch as IJsonSchema, nextAncestors))
+  ) {
+    return true;
+  }
+  if (
+    Array.isArray(schema.oneOf) &&
+    schema.oneOf.length > 0 &&
+    schema.oneOf.every((branch) => isUnsatisfiableSchema(branch as IJsonSchema, nextAncestors))
+  ) {
+    return true;
+  }
+  return false;
+};
+
 export const normalizeAllOf = (schema: IJsonSchema, ancestors = new Set<object>()): IJsonSchema => {
   if (!schema || typeof schema !== 'object') {
     return schema;
@@ -360,13 +483,29 @@ export const normalizeAllOf = (schema: IJsonSchema, ancestors = new Set<object>(
     const branchSiblings: IJsonSchema = { ...branchMember };
     delete (branchSiblings as any)[branchKey];
 
+    const hasBranchSiblings = Object.keys(branchSiblings).length > 0;
     const distributed = branches.map((b) =>
-      normalizeAllOf({ allOf: [...others, branchSiblings, b] }, nextAncestors),
+      normalizeAllOf(
+        { allOf: hasBranchSiblings ? [...others, branchSiblings, b] : [...others, b] },
+        nextAncestors,
+      ),
     );
+    const satisfiable = distributed.filter((b) => !isUnsatisfiableSchema(b));
+
+    if (satisfiable.length === 1 && satisfiable.length < distributed.length) {
+      const { allOf: _allOf, ...outerWithoutAllOf } = next;
+      const sole = satisfiable[0];
+      if (canSafelyMergeSingleMember(sole, outerWithoutAllOf)) {
+        return { ...sole, ...outerWithoutAllOf };
+      }
+      const singleResult: IJsonSchema = { ...outerWithoutAllOf };
+      (singleResult as any)[branchKey] = satisfiable;
+      return singleResult;
+    }
 
     const result: IJsonSchema = { ...next };
     delete result.allOf;
-    (result as any)[branchKey] = distributed;
+    (result as any)[branchKey] = satisfiable.length > 0 ? satisfiable : distributed;
     return result;
   }
 
