@@ -479,4 +479,101 @@ describe('parseOpenApi parameter descriptions', () => {
       expect((tool.inputSchema.required ?? []).sort()).toEqual(['a', 'b']);
     }
   });
+
+  it('preserves outer object properties and required alongside unwrappable or multi-branch anyOf', () => {
+    const tools = parseOpenApi({
+      '/with-union': {
+        post: {
+          operationId: 'updateWithUnion',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: { common: { type: 'string' } },
+                  required: ['common'],
+                  anyOf: [
+                    {
+                      type: 'object',
+                      properties: { a: { type: 'string' } },
+                      required: ['a'],
+                    },
+                    {
+                      type: 'object',
+                      properties: { b: { type: 'number' } },
+                      required: ['b'],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+      '/with-nullable-branch': {
+        post: {
+          operationId: 'updateWithNullableBranch',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: { common: { type: 'string' } },
+                  required: ['common'],
+                  anyOf: [
+                    {
+                      type: 'object',
+                      properties: { detail: { type: 'number' } },
+                      required: ['detail'],
+                    },
+                    { type: 'null' },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+    } as never);
+
+    expect(tools[0].inputSchema.properties).toEqual({ common: { type: 'string' } });
+    expect(tools[0].inputSchema.required).toEqual(['common']);
+    expect(tools[1].inputSchema.properties).toEqual({
+      common: { type: 'string' },
+      detail: { type: 'number' },
+    });
+    expect((tools[1].inputSchema.required ?? []).sort()).toEqual(['common', 'detail']);
+  });
+
+  it('prefixes only colliding fallback names and avoids colliding with explicit operationIds', () => {
+    const tools = parseOpenApi({
+      '/things': {
+        get: { responses: { '200': { description: 'ok' } } },
+        post: { operationId: 'getThings', responses: { '200': { description: 'created' } } },
+      },
+      '/items': {
+        get: { responses: { '200': { description: 'ok' } } },
+        head: { responses: { '200': { description: 'exists' } } },
+        post: { operationId: 'getItems', responses: { '200': { description: 'created' } } },
+      },
+      '/widgets': {
+        get: { responses: { '200': { description: 'ok' } } },
+      },
+      '/other': {
+        post: { operationId: 'widgets', responses: { '200': { description: 'created' } } },
+      },
+    } as never);
+
+    expect(tools.map((t) => [t.method, t.path, t.name])).toEqual([
+      ['get', '/things', 'things'],
+      ['post', '/things', 'getThings'],
+      ['get', '/items', 'getItems2'],
+      ['head', '/items', 'headItems'],
+      ['post', '/items', 'getItems'],
+      ['get', '/widgets', 'getWidgets'],
+      ['post', '/other', 'widgets'],
+    ]);
+  });
 });

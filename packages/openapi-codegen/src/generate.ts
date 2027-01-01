@@ -163,7 +163,9 @@ const maskLiteralRefs = (document: unknown, maskKey: string): unknown => {
   const operationMemo = new Map<object, Record<string, unknown>>();
   const pathItemMemo = new Map<object, Record<string, unknown>>();
   const componentsMemo = new Map<object, Record<string, unknown>>();
+  const linkMemo = new Map<object, Record<string, unknown>>();
   const genericExtMemo = new Map<object, Record<string, unknown>>();
+  const genericExtArrayMemo = new Map<object, unknown[]>();
   const rootMemo = new Map<object, Record<string, unknown>>();
 
   const getMapMemo = (role: string): Map<object, Record<string, unknown>> => {
@@ -175,10 +177,39 @@ const maskLiteralRefs = (document: unknown, maskKey: string): unknown => {
     return memo;
   };
 
-  const maskExtensionsOnly = (value: unknown): unknown =>
-    mapObject(value, genericExtMemo, (key, entry) =>
-      key.startsWith('x-') ? maskLiteralValue(entry) : entry,
+  const maskExtensionsOnly = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      const existing = genericExtArrayMemo.get(value);
+      if (existing !== undefined) {
+        return existing;
+      }
+      const copy: unknown[] = [];
+      genericExtArrayMemo.set(value, copy);
+      for (const item of value) {
+        copy.push(maskExtensionsOnly(item));
+      }
+      return copy;
+    }
+    return mapObject(value, genericExtMemo, (key, entry) =>
+      key.startsWith('x-') ? maskLiteralValue(entry) : maskExtensionsOnly(entry),
     );
+  };
+
+  const maskLinkObject = (value: unknown): unknown => {
+    const isRefObject = isRecord(value) && typeof value.$ref === 'string';
+    return mapObject(value, linkMemo, (key, entry) => {
+      if (key.startsWith('x-')) {
+        return maskLiteralValue(entry);
+      }
+      if (!isRefObject && (key === 'parameters' || key === 'requestBody')) {
+        return maskLiteralValue(entry);
+      }
+      if (!isRefObject && key === 'server') {
+        return maskExtensionsOnly(entry);
+      }
+      return entry;
+    });
+  };
 
   const maskRecordValues = (
     value: unknown,
@@ -302,7 +333,7 @@ const maskLiteralRefs = (document: unknown, maskKey: string): unknown => {
         return maskRecordValues(entry, 'content', maskMediaType);
       }
       if (key === 'links') {
-        return maskRecordValues(entry, 'links', maskExtensionsOnly);
+        return maskRecordValues(entry, 'links', maskLinkObject);
       }
       return entry;
     });
@@ -384,8 +415,9 @@ const maskLiteralRefs = (document: unknown, maskKey: string): unknown => {
           case 'requestBodies':
             return maskRecordValues(compVal, 'comp-requestBodies', maskRequestBody);
           case 'links':
+            return maskRecordValues(compVal, 'comp-links', maskLinkObject);
           case 'securitySchemes':
-            return maskRecordValues(compVal, `comp-${compKey}`, maskExtensionsOnly);
+            return maskRecordValues(compVal, 'comp-securitySchemes', maskExtensionsOnly);
           case 'callbacks':
             return maskRecordValues(compVal, 'comp-callbacks', maskCallback);
           case 'pathItems':
@@ -663,6 +695,26 @@ type UrlDownloadOpts = {
   timeoutMs: number;
 };
 
+const buildBasicAuthHeader = (url: URL): string | undefined => {
+  if (url.username === '' && url.password === '') {
+    return undefined;
+  }
+  const username = decodeURIComponent(url.username);
+  const password = decodeURIComponent(url.password);
+  const token = Buffer.from(`${username}:${password}`, 'utf8').toString('base64');
+  return `Basic ${token}`;
+};
+
+const stripUrlUserinfo = (url: URL): URL => {
+  if (url.username === '' && url.password === '') {
+    return url;
+  }
+  const sanitized = new URL(url.href);
+  sanitized.username = '';
+  sanitized.password = '';
+  return sanitized;
+};
+
 const downloadSpecText = async (specPath: string, opts: UrlDownloadOpts): Promise<string> => {
   const shown = safeUrl(specPath);
   const controller = new AbortController();
@@ -674,12 +726,19 @@ const downloadSpecText = async (specPath: string, opts: UrlDownloadOpts): Promis
 
   try {
     const initialUrl = new URL(specPath);
-    let currentUrl = initialUrl;
+    const initialAuth = buildBasicAuthHeader(initialUrl);
+    let sendInitialAuth = initialAuth !== undefined;
+    let currentUrl = stripUrlUserinfo(initialUrl);
 
     for (let hop = 0; ; hop += 1) {
+      const headers =
+        sendInitialAuth && initialAuth !== undefined && currentUrl.origin === initialUrl.origin
+          ? { authorization: initialAuth }
+          : undefined;
       const response = await fetch(currentUrl.href, {
         method: 'GET',
         redirect: 'manual',
+        ...(headers ? { headers } : {}),
         signal: controller.signal,
       });
 
@@ -710,7 +769,10 @@ const downloadSpecText = async (specPath: string, opts: UrlDownloadOpts): Promis
             `generateMcpTools: refused a redirect from ${shown} to another host (redirects is "same-host").`,
           );
         }
-        currentUrl = nextUrl;
+        if (nextUrl.origin !== initialUrl.origin) {
+          sendInitialAuth = false;
+        }
+        currentUrl = stripUrlUserinfo(nextUrl);
         continue;
       }
 

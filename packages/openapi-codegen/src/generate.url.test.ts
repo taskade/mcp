@@ -473,4 +473,203 @@ describe('generateMcpTools URL redirects, size limits, timeout and OpenAPI $ref 
     expect(output).toContain('{ $ref: "#/components/schemas/RealComponent" }');
     expect(output).toContain('{ $ref: "#/not-a-real-pointer" }');
   });
+
+  it('masks nested vendor extensions in info, servers, tags and securitySchemes', async () => {
+    const specWithNestedExtensions = {
+      openapi: '3.0.0',
+      info: {
+        title: 'Nested Extensions API',
+        version: '1.0.0',
+        contact: {
+          name: 'Support',
+          'x-meta': { $ref: '#/missing-contact-ref' },
+        },
+        license: {
+          name: 'MIT',
+          'x-license-meta': { $ref: '#/missing-license-ref' },
+        },
+      },
+      servers: [
+        {
+          url: 'https://api.example.com/{env}',
+          variables: {
+            env: {
+              default: 'v1',
+              'x-var-meta': { $ref: '#/missing-server-var-ref' },
+            },
+          },
+        },
+      ],
+      tags: [
+        {
+          name: 'items',
+          externalDocs: {
+            url: 'https://docs.example.com',
+            'x-tag-docs': { $ref: '#/missing-tag-docs-ref' },
+          },
+        },
+      ],
+      components: {
+        securitySchemes: {
+          oauth: {
+            type: 'oauth2',
+            flows: {
+              authorizationCode: {
+                authorizationUrl: 'https://auth.example.com/authorize',
+                tokenUrl: 'https://auth.example.com/token',
+                scopes: { read: 'read access' },
+                'x-flow-meta': { $ref: '#/missing-flow-ref' },
+              },
+            },
+          },
+        },
+      },
+      paths: {
+        '/items': {
+          get: {
+            operationId: 'listItems',
+            responses: { '200': { description: 'ok' } },
+          },
+        },
+      },
+    };
+
+    const { origin } = await serve(specWithNestedExtensions);
+    const output = await generateMcpTools({ specPath: `${origin}/openapi.json` });
+    expect(toolNames(output)).toEqual(['listItems']);
+  });
+
+  it('masks literal $ref values in response and component Link objects while preserving Link ReferenceObject $refs', async () => {
+    const specWithLinks = {
+      openapi: '3.0.0',
+      info: { title: 'Links API', version: '1.0.0' },
+      components: {
+        links: {
+          ComponentLink: {
+            operationId: 'getItem',
+            parameters: { filter: { $ref: '#/missing-component-link-param' } },
+            requestBody: { $ref: '#/missing-component-link-body' },
+            server: {
+              url: 'https://api.example.com/{stage}',
+              variables: {
+                stage: {
+                  default: 'prod',
+                  'x-stage-meta': { $ref: '#/missing-link-server-ext' },
+                },
+              },
+            },
+            'x-link-ext': { $ref: '#/missing-component-link-ext' },
+          },
+        },
+      },
+      paths: {
+        '/items': {
+          get: {
+            operationId: 'getItem',
+            responses: {
+              '200': {
+                description: 'ok',
+                links: {
+                  inlineLink: {
+                    operationId: 'getItem',
+                    parameters: { payload: { $ref: '#/missing-inline-link-param' } },
+                    requestBody: { $ref: '#/missing-inline-link-body' },
+                  },
+                  refLink: { $ref: '#/components/links/ComponentLink' },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    const { origin } = await serve(specWithLinks);
+    const output = await generateMcpTools({ specPath: `${origin}/openapi.json` });
+    expect(toolNames(output)).toEqual(['getItem']);
+
+    // A Link Reference Object pointing to an external document is still refused.
+    const specWithExternalLinkRef = structuredClone(specWithLinks) as any;
+    specWithExternalLinkRef.paths['/items'].get.responses['200'].links.refLink = {
+      $ref: './external-link.json',
+    };
+    const badLinkServer = await serve(specWithExternalLinkRef);
+    const err = await rejection(`${badLinkServer.origin}/openapi.json`);
+    expect(err.message).toContain('has a $ref to another document.');
+  });
+
+  it('sends Basic auth for userinfo URLs, forwards it on same-origin redirects, and drops it on cross-origin redirects', async () => {
+    const authHeaders: Record<string, string | undefined> = {};
+    const expectedAuth = `Basic ${Buffer.from('user@example:p:ss word', 'utf8').toString('base64')}`;
+
+    const sameOriginServer = await startCustomServer((req, res) => {
+      authHeaders[req.url ?? ''] = req.headers.authorization;
+      if (req.url === '/start') {
+        res.writeHead(302, { location: '/spec.json' });
+        res.end();
+        return;
+      }
+      if (req.headers.authorization !== expectedAuth) {
+        res.writeHead(401);
+        res.end('Unauthorized');
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(BASE_SPEC));
+    });
+
+    const authedUrl = sameOriginServer.origin.replace(
+      'http://',
+      'http://user%40example:p%3Ass%20word@',
+    );
+    const output = await generateMcpTools({ specPath: `${authedUrl}/start` });
+    expect(toolNames(output)).toContain('listThings');
+    expect(authHeaders['/start']).toBe(expectedAuth);
+    expect(authHeaders['/spec.json']).toBe(expectedAuth);
+
+    let bouncedAuth: string | undefined;
+    let crossOriginAuth: string | undefined;
+    let initialBounceTarget = '';
+    const originA = await startCustomServer((req, res) => {
+      if (req.url === '/bounce-start') {
+        res.writeHead(302, { location: `${initialBounceTarget}/hop` });
+        res.end();
+        return;
+      }
+      bouncedAuth = req.headers.authorization;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(BASE_SPEC));
+    });
+    const originB = await startCustomServer((req, res) => {
+      crossOriginAuth = req.headers.authorization;
+      res.writeHead(302, { location: `${originA.origin}/final` });
+      res.end();
+    });
+    initialBounceTarget = originB.origin;
+
+    const bounceUrl = originA.origin.replace('http://', 'http://user:secret@');
+    const bouncedOutput = await generateMcpTools({ specPath: `${bounceUrl}/bounce-start` });
+    expect(toolNames(bouncedOutput)).toContain('listThings');
+    expect(crossOriginAuth).toBeUndefined();
+    expect(bouncedAuth).toBeUndefined();
+  });
+
+  it('strips userinfo from redirect Location headers before fetching', async () => {
+    let targetAuth: string | undefined;
+    const target = await startCustomServer((req, res) => {
+      targetAuth = req.headers.authorization;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(BASE_SPEC));
+    });
+    const redirector = await startCustomServer((_req, res) => {
+      const targetWithUserinfo = target.origin.replace('http://', 'http://other:pw@');
+      res.writeHead(302, { location: `${targetWithUserinfo}/openapi.json` });
+      res.end();
+    });
+
+    const startUrl = redirector.origin.replace('http://', 'http://user:secret@');
+    const output = await generateMcpTools({ specPath: `${startUrl}/start` });
+    expect(toolNames(output)).toContain('listThings');
+    expect(targetAuth).toBeUndefined();
+  });
 });

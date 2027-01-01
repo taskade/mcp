@@ -73,27 +73,18 @@ const isNullOnlyBranch = (branch: unknown): branch is IJsonSchema =>
     (key) => key === 'type' || key === 'description' || key === 'title',
   );
 
-const unwrapNullableBranch = (schema: IJsonSchema): IJsonSchema | undefined => {
-  let current: IJsonSchema | undefined = schema;
-  const seen = new Set<object>();
-  while (current && !seen.has(current)) {
-    seen.add(current);
-    if (!Array.isArray(current.anyOf)) {
-      return isUnsatisfiableSchema(current) ? undefined : current;
-    }
-    const satisfiable: IJsonSchema[] = current.anyOf.filter(
-      (branch): branch is IJsonSchema =>
-        typeof branch === 'object' && branch != null && !isUnsatisfiableSchema(branch),
-    );
-    const nullBranches = satisfiable.filter(isNullOnlyBranch);
-    const nonNullBranches: IJsonSchema[] = satisfiable.filter(
-      (branch) => !isNullOnlyBranch(branch),
-    );
-    if ((nullBranches.length === 1 || nullBranches.length === 0) && nonNullBranches.length === 1) {
-      current = nonNullBranches[0];
-      continue;
-    }
+const extractSingleNonNullAnyOfBranch = (schema: IJsonSchema): IJsonSchema | undefined => {
+  if (!Array.isArray(schema.anyOf)) {
     return undefined;
+  }
+  const satisfiable: IJsonSchema[] = schema.anyOf.filter(
+    (branch): branch is IJsonSchema =>
+      typeof branch === 'object' && branch != null && !isUnsatisfiableSchema(branch),
+  );
+  const nullBranches = satisfiable.filter(isNullOnlyBranch);
+  const nonNullBranches: IJsonSchema[] = satisfiable.filter((branch) => !isNullOnlyBranch(branch));
+  if ((nullBranches.length === 1 || nullBranches.length === 0) && nonNullBranches.length === 1) {
+    return nonNullBranches[0];
   }
   return undefined;
 };
@@ -105,48 +96,56 @@ const collectObjectBodyFields = (
   if (!schema || typeof schema !== 'object' || ancestors.has(schema)) {
     return undefined;
   }
-  const unwrapped = unwrapNullableBranch(schema);
-  if (!unwrapped || ancestors.has(unwrapped)) {
+  if (isUnsatisfiableSchema(schema)) {
     return undefined;
   }
 
   const nextAncestors = new Set(ancestors);
   nextAncestors.add(schema);
-  nextAncestors.add(unwrapped);
 
   const properties: Record<string, IJsonSchema> = {};
   const required = new Set<string>();
   let foundObject = false;
 
-  if (isObjectSchema(unwrapped)) {
+  const mergeFields = (
+    extracted: { properties: Record<string, IJsonSchema>; required: string[] } | undefined,
+  ) => {
+    if (!extracted) {
+      return;
+    }
     foundObject = true;
-    if (unwrapped.properties) {
-      for (const [propName, propSchema] of Object.entries(unwrapped.properties)) {
+    Object.assign(properties, extracted.properties);
+    for (const key of extracted.required) {
+      required.add(key);
+    }
+  };
+
+  if (isObjectSchema(schema)) {
+    foundObject = true;
+    if (schema.properties) {
+      for (const [propName, propSchema] of Object.entries(schema.properties)) {
         properties[propName] = propSchema as IJsonSchema;
       }
     }
-    if (Array.isArray(unwrapped.required)) {
-      for (const key of unwrapped.required) {
+    if (Array.isArray(schema.required)) {
+      for (const key of schema.required) {
         required.add(key);
       }
     }
   }
 
-  if (Array.isArray(unwrapped.allOf)) {
-    for (const member of unwrapped.allOf) {
+  if (Array.isArray(schema.allOf)) {
+    for (const member of schema.allOf) {
       if (typeof member !== 'object' || member == null) {
         continue;
       }
-      const extracted = collectObjectBodyFields(member as IJsonSchema, nextAncestors);
-      if (!extracted) {
-        continue;
-      }
-      foundObject = true;
-      Object.assign(properties, extracted.properties);
-      for (const key of extracted.required) {
-        required.add(key);
-      }
+      mergeFields(collectObjectBodyFields(member as IJsonSchema, nextAncestors));
     }
+  }
+
+  const unwrappedBranch = extractSingleNonNullAnyOfBranch(schema);
+  if (unwrappedBranch) {
+    mergeFields(collectObjectBodyFields(unwrappedBranch, nextAncestors));
   }
 
   return foundObject ? { properties, required: Array.from(required) } : undefined;
@@ -156,16 +155,30 @@ export const parseOpenApi = (
   paths: OpenAPIV3_1.PathsObject | OpenAPIV3.PathsObject | OpenAPIV2.PathsObject,
 ): ParsedTool[] => {
   const tools: ParsedTool[] = [];
-
-  Object.entries(paths).forEach(([path, value]) => {
+  const takenNames = new Set<string>();
+  const pathEntries = Object.entries(paths).flatMap(([path, value]) => {
     if (!value) {
-      return;
+      return [];
     }
-
     const operations = Object.entries(value).filter(
       (entry): entry is [string, OpenAPIV3.OperationObject] => isOperation(entry[0], entry[1]),
     );
-    const hasMultipleOperations = operations.length > 1;
+    for (const [, operation] of operations) {
+      if (operation.operationId !== undefined) {
+        takenNames.add(operation.operationId);
+      }
+    }
+    return [{ path, value, operations }];
+  });
+
+  pathEntries.forEach(({ path, value, operations }) => {
+    const fallbackCounts = new Map<string, number>();
+    for (const [method, operation] of operations) {
+      if (operation.operationId == null) {
+        const baseName = deriveToolName(method, path);
+        fallbackCounts.set(baseName, (fallbackCounts.get(baseName) ?? 0) + 1);
+      }
+    }
 
     operations.forEach(([method, operation]) => {
       const inputSchema: IJsonSchema = {
@@ -279,12 +292,25 @@ export const parseOpenApi = (
         }
       }
 
+      let name = operation.operationId;
+      if (name == null) {
+        const baseName = deriveToolName(method, path);
+        const needsPrefix = (fallbackCounts.get(baseName) ?? 0) > 1 || takenNames.has(baseName);
+        if (needsPrefix) {
+          const methodName = deriveToolNameWithMethod(method, path);
+          let candidate = methodName;
+          for (let suffix = 2; takenNames.has(candidate); suffix += 1) {
+            candidate = `${methodName}${suffix}`;
+          }
+          name = candidate;
+        } else {
+          name = baseName;
+        }
+        takenNames.add(name);
+      }
+
       tools.push({
-        name:
-          operation.operationId ??
-          (hasMultipleOperations
-            ? deriveToolNameWithMethod(method, path)
-            : deriveToolName(method, path)),
+        name,
         method: method,
         path: path,
         description: operation.description ?? operation.summary ?? '',
