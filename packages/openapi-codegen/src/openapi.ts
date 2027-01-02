@@ -258,6 +258,106 @@ const ANNOTATION_KEYS = new Set([
   'writeOnly',
 ]);
 
+const OBJECT_MERGE_HANDLED_KEYS = new Set([
+  ...ANNOTATION_KEYS,
+  'type',
+  'properties',
+  'required',
+  'additionalProperties',
+  'minProperties',
+  'maxProperties',
+]);
+
+const areJsonValuesEqual = (
+  a: unknown,
+  b: unknown,
+  seen = new WeakMap<object, WeakSet<object>>(),
+): boolean => {
+  if (Object.is(a, b)) {
+    return true;
+  }
+  if (typeof a !== 'object' || a == null || typeof b !== 'object' || b == null) {
+    return false;
+  }
+  const seenB = seen.get(a);
+  if (seenB?.has(b)) {
+    return true;
+  }
+  if (seenB) {
+    seenB.add(b);
+  } else {
+    seen.set(a, new WeakSet([b]));
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+      return false;
+    }
+    return a.every((item, idx) => areJsonValuesEqual(item, b[idx], seen));
+  }
+  const keysA = Object.keys(a as Record<string, unknown>);
+  const keysB = Object.keys(b as Record<string, unknown>);
+  if (keysA.length !== keysB.length) {
+    return false;
+  }
+  return keysA.every(
+    (key) =>
+      Object.prototype.hasOwnProperty.call(b, key) &&
+      areJsonValuesEqual(
+        (a as Record<string, unknown>)[key],
+        (b as Record<string, unknown>)[key],
+        seen,
+      ),
+  );
+};
+
+const flattenAllOfTerms = (schema: IJsonSchema, seen = new Set<object>()): IJsonSchema[] => {
+  if (seen.has(schema)) {
+    return [];
+  }
+  if (
+    Array.isArray(schema.allOf) &&
+    schema.allOf.length > 0 &&
+    Object.keys(schema).every((key) => key === 'allOf')
+  ) {
+    seen.add(schema);
+    return schema.allOf.flatMap((member) =>
+      typeof member === 'object' && member != null
+        ? flattenAllOfTerms(member as IJsonSchema, seen)
+        : [],
+    );
+  }
+  return [schema];
+};
+
+export const intersectPropertySchemas = (
+  existing: IJsonSchema,
+  incoming: IJsonSchema,
+  ancestors = new Set<object>(),
+): IJsonSchema => {
+  if (areJsonValuesEqual(existing, incoming)) {
+    return existing;
+  }
+  if (Object.keys(existing).length === 0) {
+    return incoming;
+  }
+  if (Object.keys(incoming).length === 0) {
+    return existing;
+  }
+  const terms: IJsonSchema[] = [];
+  for (const term of [...flattenAllOfTerms(existing), ...flattenAllOfTerms(incoming)]) {
+    if (!terms.some((prior) => areJsonValuesEqual(prior, term))) {
+      terms.push(term);
+    }
+  }
+  if (terms.length === 1) {
+    return terms[0];
+  }
+  return normalizeAllOf({ allOf: terms }, ancestors);
+};
+
+const hasOnlyHandledObjectMergeKeys = (schema: IJsonSchema): boolean =>
+  Object.keys(schema).every((key) => OBJECT_MERGE_HANDLED_KEYS.has(key));
+
 const isAnnotationOnlySchema = (schema: IJsonSchema): boolean => {
   const keys = Object.keys(schema);
   return keys.length > 0 && keys.every((key) => ANNOTATION_KEYS.has(key));
@@ -483,28 +583,39 @@ export const normalizeAllOf = (schema: IJsonSchema, ancestors = new Set<object>(
     const branchSiblings: IJsonSchema = { ...branchMember };
     delete (branchSiblings as any)[branchKey];
 
+    const { allOf: _allOf, ...outerWithoutAllOf } = next;
+    const outerAnnotations: IJsonSchema = {};
+    const outerConstraints: IJsonSchema = {};
+    for (const [key, value] of Object.entries(outerWithoutAllOf)) {
+      if (ANNOTATION_KEYS.has(key)) {
+        (outerAnnotations as Record<string, unknown>)[key] = value;
+      } else {
+        (outerConstraints as Record<string, unknown>)[key] = value;
+      }
+    }
+
+    const hasOuterConstraints = Object.keys(outerConstraints).length > 0;
     const hasBranchSiblings = Object.keys(branchSiblings).length > 0;
+    const baseMembers = hasOuterConstraints ? [outerConstraints, ...others] : others;
     const distributed = branches.map((b) =>
       normalizeAllOf(
-        { allOf: hasBranchSiblings ? [...others, branchSiblings, b] : [...others, b] },
+        { allOf: hasBranchSiblings ? [...baseMembers, branchSiblings, b] : [...baseMembers, b] },
         nextAncestors,
       ),
     );
     const satisfiable = distributed.filter((b) => !isUnsatisfiableSchema(b));
 
     if (satisfiable.length === 1 && satisfiable.length < distributed.length) {
-      const { allOf: _allOf, ...outerWithoutAllOf } = next;
       const sole = satisfiable[0];
-      if (canSafelyMergeSingleMember(sole, outerWithoutAllOf)) {
-        return { ...sole, ...outerWithoutAllOf };
+      if (canSafelyMergeSingleMember(sole, outerAnnotations)) {
+        return { ...sole, ...outerAnnotations };
       }
-      const singleResult: IJsonSchema = { ...outerWithoutAllOf };
+      const singleResult: IJsonSchema = { ...outerAnnotations };
       (singleResult as any)[branchKey] = satisfiable;
       return singleResult;
     }
 
-    const result: IJsonSchema = { ...next };
-    delete result.allOf;
+    const result: IJsonSchema = { ...outerAnnotations };
     (result as any)[branchKey] = satisfiable.length > 0 ? satisfiable : distributed;
     return result;
   }
@@ -537,10 +648,11 @@ export const normalizeAllOf = (schema: IJsonSchema, ancestors = new Set<object>(
 
   if (
     schemaMembers.every(isObjectLikeSchema) &&
+    schemaMembers.every(hasOnlyHandledObjectMergeKeys) &&
     (outer.type === undefined || isObjectLikeSchema(outer))
   ) {
     const toMerge = isObjectLikeSchema(outer) ? [outer, ...schemaMembers] : schemaMembers;
-    const merged = mergeObjectSchemas(toMerge);
+    const merged = mergeObjectSchemas(toMerge, nextAncestors);
     const mergedAnnotations =
       annotationMembers.length > 0 ? Object.assign({}, ...annotationMembers) : {};
     return { ...mergedAnnotations, ...outer, ...merged };
@@ -549,10 +661,12 @@ export const normalizeAllOf = (schema: IJsonSchema, ancestors = new Set<object>(
   return next;
 };
 
-const mergeObjectSchemas = (schemas: IJsonSchema[]): IJsonSchema => {
+const mergeObjectSchemas = (schemas: IJsonSchema[], ancestors = new Set<object>()): IJsonSchema => {
   const properties: Record<string, IJsonSchema> = {};
   const required = new Set<string>();
   let additionalProperties: IJsonSchema['additionalProperties'] | undefined;
+  let minProperties: number | undefined;
+  let maxProperties: number | undefined;
   const allMembersAllowNull =
     schemas.some((s) => isNullableObjectType(s.type)) &&
     schemas.every((s) => s.type === undefined || isNullableObjectType(s.type));
@@ -561,7 +675,9 @@ const mergeObjectSchemas = (schemas: IJsonSchema[]): IJsonSchema => {
   for (const s of schemas) {
     if (s.properties) {
       for (const [k, v] of Object.entries(s.properties)) {
-        properties[k] = v as IJsonSchema;
+        properties[k] = Object.prototype.hasOwnProperty.call(properties, k)
+          ? intersectPropertySchemas(properties[k], v as IJsonSchema, ancestors)
+          : (v as IJsonSchema);
       }
     }
     if (Array.isArray(s.required)) {
@@ -575,6 +691,14 @@ const mergeObjectSchemas = (schemas: IJsonSchema[]): IJsonSchema => {
         additionalProperties = s.additionalProperties;
       }
     }
+    if (s.minProperties !== undefined) {
+      minProperties =
+        minProperties === undefined ? s.minProperties : Math.max(minProperties, s.minProperties);
+    }
+    if (s.maxProperties !== undefined) {
+      maxProperties =
+        maxProperties === undefined ? s.maxProperties : Math.min(maxProperties, s.maxProperties);
+    }
   }
 
   const result: IJsonSchema = { type, properties };
@@ -583,6 +707,12 @@ const mergeObjectSchemas = (schemas: IJsonSchema[]): IJsonSchema => {
   }
   if (additionalProperties !== undefined) {
     result.additionalProperties = additionalProperties;
+  }
+  if (minProperties !== undefined) {
+    result.minProperties = minProperties;
+  }
+  if (maxProperties !== undefined) {
+    result.maxProperties = maxProperties;
   }
   return result;
 };

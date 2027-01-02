@@ -4,6 +4,7 @@ import { OpenAPIV2, OpenAPIV3, OpenAPIV3_1 } from 'openapi-types';
 import {
   convertOpenApiSchemaToJsonSchema,
   getResponseObject,
+  intersectPropertySchemas,
   isOperation,
   isParameterObject,
   isRequestBodyObject,
@@ -107,6 +108,18 @@ const collectObjectBodyFields = (
   const required = new Set<string>();
   let foundObject = false;
 
+  const mergeProperty = (propName: string, propSchema: IJsonSchema) => {
+    if (Object.prototype.hasOwnProperty.call(properties, propName)) {
+      properties[propName] = intersectPropertySchemas(
+        properties[propName],
+        propSchema,
+        nextAncestors,
+      );
+    } else {
+      properties[propName] = propSchema;
+    }
+  };
+
   const mergeFields = (
     extracted: { properties: Record<string, IJsonSchema>; required: string[] } | undefined,
   ) => {
@@ -114,7 +127,9 @@ const collectObjectBodyFields = (
       return;
     }
     foundObject = true;
-    Object.assign(properties, extracted.properties);
+    for (const [propName, propSchema] of Object.entries(extracted.properties)) {
+      mergeProperty(propName, propSchema);
+    }
     for (const key of extracted.required) {
       required.add(key);
     }
@@ -124,7 +139,7 @@ const collectObjectBodyFields = (
     foundObject = true;
     if (schema.properties) {
       for (const [propName, propSchema] of Object.entries(schema.properties)) {
-        properties[propName] = propSchema as IJsonSchema;
+        mergeProperty(propName, propSchema as IJsonSchema);
       }
     }
     if (Array.isArray(schema.required)) {

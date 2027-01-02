@@ -576,4 +576,45 @@ describe('parseOpenApi parameter descriptions', () => {
       ['post', '/other', 'widgets'],
     ]);
   });
+
+  it('intersects overlapping property schemas between outer object and sole non-null anyOf branch', () => {
+    const tools = parseOpenApi({
+      '/status-update': {
+        post: {
+          operationId: 'updateStatus',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    status: { type: 'string', enum: ['ok'] },
+                  },
+                  required: ['status'],
+                  anyOf: [
+                    {
+                      type: 'object',
+                      properties: {
+                        status: { type: 'string' },
+                        detail: { type: 'string' },
+                      },
+                      required: ['detail'],
+                    },
+                    { type: 'null' },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+    } as never);
+
+    expect(tools[0].inputSchema.properties).toEqual({
+      status: { allOf: [{ type: 'string', enum: ['ok'] }, { type: 'string' }] },
+      detail: { type: 'string' },
+    });
+    expect((tools[0].inputSchema.required ?? []).sort()).toEqual(['detail', 'status']);
+  });
 });

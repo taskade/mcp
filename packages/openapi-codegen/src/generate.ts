@@ -361,7 +361,7 @@ const maskLiteralRefs = (document: unknown, maskKey: string): unknown => {
         return maskNonExtRecordValues(entry, 'responses', maskResponse);
       }
       if (key === 'callbacks') {
-        return maskNonExtRecordValues(entry, 'callbacks', maskCallback);
+        return maskRecordValues(entry, 'callbacks', maskCallback);
       }
       if (key === 'servers') {
         return Array.isArray(entry) ? entry.map(maskExtensionsOnly) : entry;
@@ -394,8 +394,11 @@ const maskLiteralRefs = (document: unknown, maskKey: string): unknown => {
     if (key.startsWith('x-')) {
       return maskLiteralValue(entry);
     }
-    if (key === 'paths' || key === 'webhooks') {
+    if (key === 'paths') {
       return maskNonExtRecordValues(entry, key, maskPathItem);
+    }
+    if (key === 'webhooks') {
+      return maskRecordValues(entry, key, maskPathItem);
     }
     if (key === 'components') {
       return mapObject(entry, componentsMemo, (compKey, compVal) => {
@@ -630,10 +633,7 @@ const hasOpenApiRef = (document: unknown): boolean => {
     ) {
       return true;
     }
-    return (
-      isRecord(node.callbacks) &&
-      Object.entries(node.callbacks).some(([key, cb]) => !key.startsWith('x-') && inCallback(cb))
-    );
+    return isRecord(node.callbacks) && Object.values(node.callbacks).some(inCallback);
   };
 
   function inPathItem(node: unknown): boolean {
@@ -653,7 +653,10 @@ const hasOpenApiRef = (document: unknown): boolean => {
     isRecord(map) &&
     Object.entries(map).some(([key, entry]) => !key.startsWith('x-') && predicate(entry));
 
-  if (checkMap(document.paths, inPathItem) || checkMap(document.webhooks, inPathItem)) {
+  if (
+    checkMap(document.paths, inPathItem) ||
+    (isRecord(document.webhooks) && Object.values(document.webhooks).some(inPathItem))
+  ) {
     return true;
   }
 

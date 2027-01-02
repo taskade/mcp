@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { codegen } from './codegen';
 import { convertOpenApiSchemaToJsonSchema, normalizeAllOf } from './openapi';
+import { parseOpenApi } from './parser';
 
 const testDocument: OpenAPIV3.Document = {
   openapi: '3.0.0',
@@ -486,5 +487,69 @@ describe('Self-referential schemas and nullable allOf (#186)', () => {
     expect(strictValidator.safeParse({ kind: 'note', text: 'hi', extra: true }).success).toBe(
       false,
     );
+  });
+
+  it('preserves outer required constraints and rejects null for an outer object with nullable allOf', () => {
+    const schema: OpenAPIV3.SchemaObject = {
+      type: 'object',
+      properties: { b: { type: 'number' } },
+      required: ['b'],
+      allOf: [
+        {
+          nullable: true,
+          allOf: [{ type: 'object', properties: { a: { type: 'string' } }, required: ['a'] }],
+        },
+      ],
+    };
+    const validator = compileZodSchema(schema);
+    expect(validator.safeParse({ a: 'ok', b: 42 }).success).toBe(true);
+    expect(validator.safeParse(null).success).toBe(false);
+    expect(validator.safeParse({ a: 'ok' }).success).toBe(false);
+    expect(validator.safeParse({ b: 42 }).success).toBe(false);
+  });
+
+  it('preserves outer property enum constraints when intersecting with a sole non-null anyOf branch', () => {
+    const tools = parseOpenApi({
+      '/status-update': {
+        post: {
+          operationId: 'updateStatus',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    status: { type: 'string', enum: ['ok'] },
+                  },
+                  required: ['status'],
+                  anyOf: [
+                    {
+                      type: 'object',
+                      properties: {
+                        status: { type: 'string' },
+                        detail: { type: 'string' },
+                      },
+                      required: ['detail'],
+                    },
+                    { type: 'null' },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+    } as never);
+
+    const expression = jsonSchemaToZod(tools[0].inputSchema);
+    const jsBody = ts.transpileModule(`return (${expression});`, {
+      compilerOptions: { target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const validator = new Function('z', jsBody)(z) as z.ZodTypeAny;
+
+    expect(validator.safeParse({ status: 'ok', detail: 'done' }).success).toBe(true);
+    expect(validator.safeParse({ status: 'invalid', detail: 'done' }).success).toBe(false);
+    expect(validator.safeParse({ status: 'ok' }).success).toBe(false);
   });
 });

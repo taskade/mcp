@@ -221,4 +221,85 @@ describe('normalizeAllOf', () => {
       } as never),
     ).toBe(true);
   });
+
+  it('distributes outer object constraints into nested nullable allOf branches before pruning', () => {
+    const converted = convertOpenApiSchemaToJsonSchema({
+      type: 'object',
+      description: 'Outer payload',
+      properties: { b: { type: 'number' } },
+      required: ['b'],
+      additionalProperties: false,
+      allOf: [
+        {
+          nullable: true,
+          allOf: [{ type: 'object', properties: { a: { type: 'string' } }, required: ['a'] }],
+        },
+      ],
+    } as never);
+
+    const out = normalizeAllOf(converted);
+    expect(out).toEqual({
+      description: 'Outer payload',
+      type: 'object',
+      properties: { b: { type: 'number' }, a: { type: 'string' } },
+      required: ['b', 'a'],
+      additionalProperties: false,
+    });
+  });
+
+  it('distributes outer object constraints into every satisfiable anyOf branch', () => {
+    const out = normalizeAllOf({
+      type: 'object',
+      properties: { b: { type: 'number' } },
+      required: ['b'],
+      allOf: [
+        {
+          anyOf: [
+            { type: 'object', properties: { a: { type: 'string' } }, required: ['a'] },
+            { type: 'object', properties: { c: { type: 'boolean' } }, required: ['c'] },
+          ],
+        },
+      ],
+    } as never);
+
+    expect(out).toEqual({
+      anyOf: [
+        {
+          type: 'object',
+          properties: { b: { type: 'number' }, a: { type: 'string' } },
+          required: ['b', 'a'],
+        },
+        {
+          type: 'object',
+          properties: { b: { type: 'number' }, c: { type: 'boolean' } },
+          required: ['b', 'c'],
+        },
+      ],
+    });
+  });
+
+  it('intersects overlapping property schemas when merging allOf objects', () => {
+    const out = normalizeAllOf({
+      allOf: [
+        {
+          type: 'object',
+          properties: { status: { type: 'string', enum: ['ok'] } },
+          required: ['status'],
+        },
+        {
+          type: 'object',
+          properties: { status: { type: 'string' }, note: { type: 'string' } },
+        },
+      ],
+    } as never);
+
+    expect(out).toEqual({
+      type: 'object',
+      properties: {
+        status: { allOf: [{ type: 'string', enum: ['ok'] }, { type: 'string' }] },
+        note: { type: 'string' },
+      },
+      required: ['status'],
+    });
+  });
 });

@@ -672,4 +672,96 @@ describe('generateMcpTools URL redirects, size limits, timeout and OpenAPI $ref 
     expect(toolNames(output)).toContain('listThings');
     expect(targetAuth).toBeUndefined();
   });
+
+  it('checks x-prefixed callback and webhook names for external $refs while keeping real extensions masked', async () => {
+    const specWithXCallbacks = {
+      openapi: '3.1.0',
+      info: { title: 'Callbacks and Webhooks API', version: '1.0.0' },
+      paths: {
+        'x-vendor-ext': { $ref: 'https://other.example/path-ext.json' },
+        '/items': {
+          post: {
+            operationId: 'createItem',
+            callbacks: {
+              'x-onUpdate': { $ref: './callbacks.yaml' },
+            },
+            responses: { '200': { description: 'ok' } },
+          },
+        },
+      },
+    };
+    const badCallbackServer = await serve(specWithXCallbacks);
+    const callbackErr = await rejection(`${badCallbackServer.origin}/openapi.json`);
+    expect(callbackErr.message).toContain('has a $ref to another document.');
+
+    const specWithXWebhook = {
+      openapi: '3.1.0',
+      info: { title: 'Callbacks and Webhooks API', version: '1.0.0' },
+      webhooks: {
+        'x-orderCreated': { $ref: './webhook.yaml' },
+      },
+      paths: {
+        '/items': {
+          get: {
+            operationId: 'listItems',
+            responses: { '200': { description: 'ok' } },
+          },
+        },
+      },
+    };
+    const badWebhookServer = await serve(specWithXWebhook);
+    const webhookErr = await rejection(`${badWebhookServer.origin}/openapi.json`);
+    expect(webhookErr.message).toContain('has a $ref to another document.');
+
+    const validSpec = {
+      openapi: '3.1.0',
+      info: { title: 'Valid x- callbacks and webhooks API', version: '1.0.0' },
+      webhooks: {
+        'x-orderCreated': {
+          post: {
+            'x-webhook-meta': { $ref: '#/missing-webhook-ext' },
+            requestBody: {
+              content: {
+                'application/json': {
+                  example: { $ref: '#/missing-webhook-example' },
+                  schema: { type: 'object' },
+                },
+              },
+            },
+            responses: { '200': { description: 'ok' } },
+          },
+        },
+      },
+      paths: {
+        'x-vendor-ext': { $ref: 'https://other.example/path-ext.json' },
+        '/items': {
+          post: {
+            operationId: 'createItem',
+            callbacks: {
+              'x-onUpdate': {
+                'x-callback-meta': { $ref: '#/missing-callback-ext' },
+                '{$request.body#/url}': {
+                  post: {
+                    requestBody: {
+                      content: {
+                        'application/json': {
+                          example: { $ref: '#/missing-callback-example' },
+                          schema: { type: 'object' },
+                        },
+                      },
+                    },
+                    responses: { '200': { description: 'ok' } },
+                  },
+                },
+              },
+            },
+            responses: { '200': { description: 'ok' } },
+          },
+        },
+      },
+    };
+    const validServer = await serve(validSpec);
+    const output = await generateMcpTools({ specPath: `${validServer.origin}/openapi.json` });
+    expect(toolNames(output)).toEqual(['createItem']);
+  });
 });
