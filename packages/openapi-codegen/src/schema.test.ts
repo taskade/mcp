@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { codegen } from './codegen';
 import { convertOpenApiSchemaToJsonSchema, normalizeAllOf } from './openapi';
+import { parseOpenApi } from './parser';
 
 const testDocument: OpenAPIV3.Document = {
   openapi: '3.0.0',
@@ -335,5 +336,220 @@ describe('Nullable branching and enum schemas (#165)', () => {
     expect(output).toContain('const schemas = [z.string(), z.number().int(), z.null()]');
     expect(output).toContain('z.object({ type: z.literal("emoji"), value: z.string() }).strict()');
     expect(output).toContain('z.null()');
+  });
+});
+
+describe('Self-referential schemas and nullable allOf (#186)', () => {
+  it('converts self-referential and mutually-recursive schemas without overflowing the stack while keeping shared non-circular siblings intact', async () => {
+    const sharedTag: OpenAPIV3.SchemaObject = {
+      type: 'object',
+      properties: { label: { type: 'string' } },
+      required: ['label'],
+    };
+    const nodeSchema: OpenAPIV3.SchemaObject = {
+      type: 'object',
+      required: ['id'],
+      properties: {
+        id: { type: 'string' },
+        primaryTag: sharedTag,
+        secondaryTag: sharedTag,
+      },
+    };
+    nodeSchema.properties!.parent = nodeSchema;
+    nodeSchema.properties!.children = { type: 'array', items: nodeSchema };
+
+    const groupSchema: OpenAPIV3.SchemaObject = { type: 'object', properties: {} };
+    const memberSchema: OpenAPIV3.SchemaObject = {
+      type: 'object',
+      properties: { name: { type: 'string' }, group: groupSchema },
+    };
+    groupSchema.properties = { title: { type: 'string' }, lead: memberSchema };
+
+    const validator = compileZodSchema(nodeSchema);
+    expect(
+      validator.safeParse({
+        id: 'root',
+        primaryTag: { label: 'a' },
+        secondaryTag: { label: 'b' },
+        parent: { id: 'p0' },
+        children: [{ id: 'c1', children: [{ id: 'c2' }] }],
+      }).success,
+    ).toBe(true);
+    // Both shared sibling references keep their full schema rather than collapsing the second one.
+    expect(
+      validator.safeParse({
+        id: 'root',
+        primaryTag: { label: 'a' },
+        secondaryTag: {},
+      }).success,
+    ).toBe(false);
+
+    const output = await codegen({
+      document: {
+        openapi: '3.0.0',
+        info: { title: 'Recursive API', version: '1.0.0' },
+        paths: {
+          '/nodes': {
+            post: {
+              operationId: 'upsertNode',
+              requestBody: {
+                required: true,
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      properties: { node: nodeSchema, group: groupSchema },
+                    },
+                  },
+                },
+              },
+              responses: {
+                '200': {
+                  description: 'ok',
+                  content: { 'application/json': { schema: nodeSchema } },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    expect(output).toContain('"upsertNode"');
+    expect(output).toContain('primaryTag: z.object({ label: z.string() })');
+    expect(output).toContain('secondaryTag: z.object({ label: z.string() })');
+  });
+
+  it('preserves null when nullable: true is combined with allOf across objects, enums and strict branching', () => {
+    const singleRefAllOf: OpenAPIV3.SchemaObject = {
+      nullable: true,
+      description: 'Optional owner',
+      allOf: [
+        {
+          type: 'object',
+          properties: { id: { type: 'string' }, role: { type: 'string' } },
+          required: ['id'],
+        },
+      ],
+    };
+    const singleValidator = compileZodSchema(singleRefAllOf);
+    expect(singleValidator.safeParse({ id: 'u1' }).success).toBe(true);
+    expect(singleValidator.safeParse(null)).toEqual({ success: true, data: null });
+    expect(singleValidator.safeParse({}).success).toBe(false);
+
+    const multiMemberAllOf: OpenAPIV3.SchemaObject = {
+      nullable: true,
+      allOf: [
+        { type: 'object', properties: { a: { type: 'string' } }, required: ['a'] },
+        { type: 'object', properties: { b: { type: 'number' } }, required: ['b'] },
+      ],
+    };
+    const multiValidator = compileZodSchema(multiMemberAllOf);
+    expect(multiValidator.safeParse({ a: 'x', b: 1 }).success).toBe(true);
+    expect(multiValidator.safeParse(null)).toEqual({ success: true, data: null });
+    expect(multiValidator.safeParse({ a: 'x' }).success).toBe(false);
+
+    const enumAllOf: OpenAPIV3.SchemaObject = {
+      nullable: true,
+      allOf: [{ type: 'string', enum: ['open', 'closed'] }],
+    };
+    const enumValidator = compileZodSchema(enumAllOf);
+    expect(enumValidator.safeParse('open').success).toBe(true);
+    expect(enumValidator.safeParse(null)).toEqual({ success: true, data: null });
+    expect(enumValidator.safeParse('other').success).toBe(false);
+
+    const distributedStrictAllOf: OpenAPIV3.SchemaObject = {
+      nullable: true,
+      allOf: [
+        { type: 'object', properties: { kind: { type: 'string' } }, required: ['kind'] },
+        {
+          anyOf: [
+            {
+              type: 'object',
+              properties: { text: { type: 'string' } },
+              required: ['text'],
+              additionalProperties: false,
+            },
+            {
+              type: 'object',
+              properties: { count: { type: 'number' } },
+              required: ['count'],
+              additionalProperties: false,
+            },
+          ],
+        },
+      ],
+    };
+    const strictValidator = compileZodSchema(distributedStrictAllOf);
+    expect(strictValidator.safeParse({ kind: 'note', text: 'hi' }).success).toBe(true);
+    expect(strictValidator.safeParse({ kind: 'metric', count: 3 }).success).toBe(true);
+    expect(strictValidator.safeParse(null)).toEqual({ success: true, data: null });
+    expect(strictValidator.safeParse({ kind: 'note', text: 'hi', extra: true }).success).toBe(
+      false,
+    );
+  });
+
+  it('preserves outer required constraints and rejects null for an outer object with nullable allOf', () => {
+    const schema: OpenAPIV3.SchemaObject = {
+      type: 'object',
+      properties: { b: { type: 'number' } },
+      required: ['b'],
+      allOf: [
+        {
+          nullable: true,
+          allOf: [{ type: 'object', properties: { a: { type: 'string' } }, required: ['a'] }],
+        },
+      ],
+    };
+    const validator = compileZodSchema(schema);
+    expect(validator.safeParse({ a: 'ok', b: 42 }).success).toBe(true);
+    expect(validator.safeParse(null).success).toBe(false);
+    expect(validator.safeParse({ a: 'ok' }).success).toBe(false);
+    expect(validator.safeParse({ b: 42 }).success).toBe(false);
+  });
+
+  it('preserves outer property enum constraints when intersecting with a sole non-null anyOf branch', () => {
+    const tools = parseOpenApi({
+      '/status-update': {
+        post: {
+          operationId: 'updateStatus',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    status: { type: 'string', enum: ['ok'] },
+                  },
+                  required: ['status'],
+                  anyOf: [
+                    {
+                      type: 'object',
+                      properties: {
+                        status: { type: 'string' },
+                        detail: { type: 'string' },
+                      },
+                      required: ['detail'],
+                    },
+                    { type: 'null' },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+    } as never);
+
+    const expression = jsonSchemaToZod(tools[0].inputSchema);
+    const jsBody = ts.transpileModule(`return (${expression});`, {
+      compilerOptions: { target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const validator = new Function('z', jsBody)(z) as z.ZodTypeAny;
+
+    expect(validator.safeParse({ status: 'ok', detail: 'done' }).success).toBe(true);
+    expect(validator.safeParse({ status: 'invalid', detail: 'done' }).success).toBe(false);
+    expect(validator.safeParse({ status: 'ok' }).success).toBe(false);
   });
 });

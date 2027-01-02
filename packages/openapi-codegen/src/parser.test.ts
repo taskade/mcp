@@ -238,4 +238,383 @@ describe('parseOpenApi parameter descriptions', () => {
       description: 'The schema text',
     });
   });
+
+  it('parses HEAD operations and unwraps nullable allOf object request bodies (#186)', () => {
+    const tools = parseOpenApi({
+      '/things/{id}': {
+        head: {
+          operationId: 'thingHead',
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { '200': { description: 'exists' } },
+        },
+      },
+      '/wrapped': {
+        post: {
+          operationId: 'wrappedCreate',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  nullable: true,
+                  allOf: [
+                    {
+                      type: 'object',
+                      properties: { title: { type: 'string' } },
+                      required: ['title'],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+    } as never);
+
+    expect(tools.map((t) => [t.name, t.method])).toEqual([
+      ['thingHead', 'head'],
+      ['wrappedCreate', 'post'],
+    ]);
+    expect(tools[1].inputSchema.properties).toHaveProperty('title');
+    expect(tools[1].inputSchema.required).toEqual(['title']);
+  });
+
+  it('does not flatten non-nullable two-branch anyOf object unions into the first branch', () => {
+    const tools = parseOpenApi({
+      '/union': {
+        post: {
+          operationId: 'unionCreate',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  anyOf: [
+                    {
+                      type: 'object',
+                      properties: { a: { type: 'string' } },
+                      required: ['a'],
+                    },
+                    {
+                      type: 'object',
+                      properties: { b: { type: 'number' } },
+                      required: ['b'],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+    } as never);
+
+    expect(tools[0].inputSchema.properties).toEqual({});
+    expect(tools[0].inputSchema.required).toEqual([]);
+  });
+
+  it('flattens allOf request bodies with annotation-only and nullable object members', () => {
+    const tools = parseOpenApi({
+      '/annotated-nullable': {
+        post: {
+          operationId: 'annotatedNullableCreate',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  allOf: [
+                    { description: 'Payload' },
+                    {
+                      nullable: true,
+                      type: 'object',
+                      properties: { a: { type: 'string' } },
+                      required: ['a'],
+                    },
+                    {
+                      type: 'object',
+                      properties: { b: { type: 'number' } },
+                      required: ['b'],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+    } as never);
+
+    expect(tools[0].inputSchema.properties).toHaveProperty('a');
+    expect(tools[0].inputSchema.properties).toHaveProperty('b');
+    expect((tools[0].inputSchema.required ?? []).sort()).toEqual(['a', 'b']);
+  });
+
+  it('disambiguates fallback names by method when multiple operations share a path without operationIds', () => {
+    const tools = parseOpenApi({
+      '/things/{id}': {
+        get: { responses: { '200': { description: 'ok' } } },
+        head: { responses: { '200': { description: 'exists' } } },
+      },
+      '/onlyHead/{id}': {
+        head: { responses: { '200': { description: 'exists' } } },
+      },
+      '/': {
+        get: { responses: { '200': { description: 'root get' } } },
+        head: { responses: { '200': { description: 'root head' } } },
+      },
+      '/collision': {
+        get: { operationId: 'collision', responses: {} },
+        head: { responses: {} },
+      },
+    } as never);
+
+    expect(tools.map((t) => [t.method, t.path, t.name])).toEqual([
+      ['get', '/things/{id}', 'getThings'],
+      ['head', '/things/{id}', 'headThings'],
+      ['head', '/onlyHead/{id}', 'onlyHead'],
+      ['get', '/', 'get'],
+      ['head', '/', 'head'],
+      ['get', '/collision', 'collision'],
+      ['head', '/collision', 'headCollision'],
+    ]);
+  });
+
+  it('extracts fields from nullable allOf bodies that retain enum constraints', () => {
+    const tools = parseOpenApi({
+      '/status': {
+        post: {
+          operationId: 'setStatus',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  nullable: true,
+                  allOf: [
+                    {
+                      type: 'object',
+                      properties: { status: { type: 'string' } },
+                      required: ['status'],
+                    },
+                    { enum: [{ status: 'ok' }] },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+    } as never);
+
+    expect(tools[0].inputSchema.properties).toEqual({ status: { type: 'string' } });
+    expect(tools[0].inputSchema.required).toEqual(['status']);
+  });
+
+  it('extracts fields from nested nullable allOf bodies with or without outer nullable', () => {
+    const tools = parseOpenApi({
+      '/nested': {
+        post: {
+          operationId: 'nestedCreate',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  allOf: [
+                    {
+                      nullable: true,
+                      allOf: [
+                        { type: 'object', properties: { a: { type: 'string' } }, required: ['a'] },
+                      ],
+                    },
+                    {
+                      type: 'object',
+                      properties: { b: { type: 'number' } },
+                      required: ['b'],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+      '/nested-outer-nullable': {
+        post: {
+          operationId: 'nestedNullableCreate',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  nullable: true,
+                  allOf: [
+                    {
+                      nullable: true,
+                      allOf: [
+                        { type: 'object', properties: { a: { type: 'string' } }, required: ['a'] },
+                      ],
+                    },
+                    {
+                      type: 'object',
+                      properties: { b: { type: 'number' } },
+                      required: ['b'],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+    } as never);
+
+    for (const tool of tools) {
+      expect(tool.inputSchema.properties).toEqual({
+        b: { type: 'number' },
+        a: { type: 'string' },
+      });
+      expect((tool.inputSchema.required ?? []).sort()).toEqual(['a', 'b']);
+    }
+  });
+
+  it('preserves outer object properties and required alongside unwrappable or multi-branch anyOf', () => {
+    const tools = parseOpenApi({
+      '/with-union': {
+        post: {
+          operationId: 'updateWithUnion',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: { common: { type: 'string' } },
+                  required: ['common'],
+                  anyOf: [
+                    {
+                      type: 'object',
+                      properties: { a: { type: 'string' } },
+                      required: ['a'],
+                    },
+                    {
+                      type: 'object',
+                      properties: { b: { type: 'number' } },
+                      required: ['b'],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+      '/with-nullable-branch': {
+        post: {
+          operationId: 'updateWithNullableBranch',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: { common: { type: 'string' } },
+                  required: ['common'],
+                  anyOf: [
+                    {
+                      type: 'object',
+                      properties: { detail: { type: 'number' } },
+                      required: ['detail'],
+                    },
+                    { type: 'null' },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+    } as never);
+
+    expect(tools[0].inputSchema.properties).toEqual({ common: { type: 'string' } });
+    expect(tools[0].inputSchema.required).toEqual(['common']);
+    expect(tools[1].inputSchema.properties).toEqual({
+      common: { type: 'string' },
+      detail: { type: 'number' },
+    });
+    expect((tools[1].inputSchema.required ?? []).sort()).toEqual(['common', 'detail']);
+  });
+
+  it('prefixes only colliding fallback names and avoids colliding with explicit operationIds', () => {
+    const tools = parseOpenApi({
+      '/things': {
+        get: { responses: { '200': { description: 'ok' } } },
+        post: { operationId: 'getThings', responses: { '200': { description: 'created' } } },
+      },
+      '/items': {
+        get: { responses: { '200': { description: 'ok' } } },
+        head: { responses: { '200': { description: 'exists' } } },
+        post: { operationId: 'getItems', responses: { '200': { description: 'created' } } },
+      },
+      '/widgets': {
+        get: { responses: { '200': { description: 'ok' } } },
+      },
+      '/other': {
+        post: { operationId: 'widgets', responses: { '200': { description: 'created' } } },
+      },
+    } as never);
+
+    expect(tools.map((t) => [t.method, t.path, t.name])).toEqual([
+      ['get', '/things', 'things'],
+      ['post', '/things', 'getThings'],
+      ['get', '/items', 'getItems2'],
+      ['head', '/items', 'headItems'],
+      ['post', '/items', 'getItems'],
+      ['get', '/widgets', 'getWidgets'],
+      ['post', '/other', 'widgets'],
+    ]);
+  });
+
+  it('intersects overlapping property schemas between outer object and sole non-null anyOf branch', () => {
+    const tools = parseOpenApi({
+      '/status-update': {
+        post: {
+          operationId: 'updateStatus',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    status: { type: 'string', enum: ['ok'] },
+                  },
+                  required: ['status'],
+                  anyOf: [
+                    {
+                      type: 'object',
+                      properties: {
+                        status: { type: 'string' },
+                        detail: { type: 'string' },
+                      },
+                      required: ['detail'],
+                    },
+                    { type: 'null' },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {},
+        },
+      },
+    } as never);
+
+    expect(tools[0].inputSchema.properties).toEqual({
+      status: { allOf: [{ type: 'string', enum: ['ok'] }, { type: 'string' }] },
+      detail: { type: 'string' },
+    });
+    expect((tools[0].inputSchema.required ?? []).sort()).toEqual(['detail', 'status']);
+  });
 });

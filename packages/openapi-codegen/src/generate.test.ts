@@ -14,7 +14,7 @@ import {
 } from './_generate.fixtures';
 import { generateMcpTools } from './index';
 
-const { writeSpec, outputFile } = createWorkspace();
+const { specFile, writeSpec, outputFile } = createWorkspace();
 
 describe('generateMcpTools end-to-end flow', () => {
   it('generates tools from a spec file, registers them and calls one', async () => {
@@ -145,4 +145,22 @@ describe('generateMcpTools from a file', () => {
     expect(output).toContain('export const setupMyTools');
     expect(fs.readFileSync(file, 'utf8')).toBe(output);
   });
+
+  it.each(['', 'register-tools', '123tools', 'my tools', 'default', 'class', 'eval', 'arguments'])(
+    'rejects non-identifier exportName %j with a clear error and writes nothing',
+    async (badName) => {
+      const file = outputFile(`bad-export-${encodeURIComponent(badName || 'empty')}.ts`);
+
+      await expect(
+        generateMcpTools({
+          specPath: specFile('need-not-exist.json'),
+          outputPath: file,
+          exportName: badName,
+        }),
+      ).rejects.toThrow(
+        `generateMcpTools: exportName must be a valid JavaScript identifier; got ${JSON.stringify(badName)}.`,
+      );
+      expect(fs.existsSync(file)).toBe(false);
+    },
+  );
 });

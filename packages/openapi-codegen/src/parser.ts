@@ -4,9 +4,11 @@ import { OpenAPIV2, OpenAPIV3, OpenAPIV3_1 } from 'openapi-types';
 import {
   convertOpenApiSchemaToJsonSchema,
   getResponseObject,
+  intersectPropertySchemas,
   isOperation,
   isParameterObject,
   isRequestBodyObject,
+  isUnsatisfiableSchema,
   normalizeAllOf,
 } from './openapi.js';
 
@@ -29,13 +31,16 @@ export type ParsedTool = {
  * root or param-only path (`/`, `/{id}`). Specs that DO provide `operationId` (e.g.
  * Taskade v1) are unaffected.
  */
-export const deriveToolName = (method: string, path: string): string => {
-  const words = path
+const derivePathWords = (path: string): string[] =>
+  path
     .split('/')
     .filter((segment) => segment && !segment.startsWith('{'))
     .join('-')
     .split(/[-_]/)
     .filter(Boolean);
+
+export const deriveToolName = (method: string, path: string): string => {
+  const words = derivePathWords(path);
 
   if (words.length === 0) {
     return method.toLowerCase();
@@ -50,21 +55,147 @@ export const deriveToolName = (method: string, path: string): string => {
     .join('');
 };
 
+const deriveToolNameWithMethod = (method: string, path: string): string => {
+  const base = deriveToolName(method, path);
+  if (derivePathWords(path).length === 0) {
+    return base;
+  }
+  return `${method.toLowerCase()}${base.charAt(0).toUpperCase()}${base.slice(1)}`;
+};
+
+const isObjectSchema = (schema: IJsonSchema): boolean =>
+  Array.isArray(schema.type) ? schema.type.includes('object') : schema.type === 'object';
+
+const isNullOnlyBranch = (branch: unknown): branch is IJsonSchema =>
+  typeof branch === 'object' &&
+  branch != null &&
+  (branch as IJsonSchema).type === 'null' &&
+  Object.keys(branch as Record<string, unknown>).every(
+    (key) => key === 'type' || key === 'description' || key === 'title',
+  );
+
+const extractSingleNonNullAnyOfBranch = (schema: IJsonSchema): IJsonSchema | undefined => {
+  if (!Array.isArray(schema.anyOf)) {
+    return undefined;
+  }
+  const satisfiable: IJsonSchema[] = schema.anyOf.filter(
+    (branch): branch is IJsonSchema =>
+      typeof branch === 'object' && branch != null && !isUnsatisfiableSchema(branch),
+  );
+  const nullBranches = satisfiable.filter(isNullOnlyBranch);
+  const nonNullBranches: IJsonSchema[] = satisfiable.filter((branch) => !isNullOnlyBranch(branch));
+  if ((nullBranches.length === 1 || nullBranches.length === 0) && nonNullBranches.length === 1) {
+    return nonNullBranches[0];
+  }
+  return undefined;
+};
+
+const collectObjectBodyFields = (
+  schema: IJsonSchema,
+  ancestors = new Set<object>(),
+): { properties: Record<string, IJsonSchema>; required: string[] } | undefined => {
+  if (!schema || typeof schema !== 'object' || ancestors.has(schema)) {
+    return undefined;
+  }
+  if (isUnsatisfiableSchema(schema)) {
+    return undefined;
+  }
+
+  const nextAncestors = new Set(ancestors);
+  nextAncestors.add(schema);
+
+  const properties: Record<string, IJsonSchema> = {};
+  const required = new Set<string>();
+  let foundObject = false;
+
+  const mergeProperty = (propName: string, propSchema: IJsonSchema) => {
+    if (Object.prototype.hasOwnProperty.call(properties, propName)) {
+      properties[propName] = intersectPropertySchemas(
+        properties[propName],
+        propSchema,
+        nextAncestors,
+      );
+    } else {
+      properties[propName] = propSchema;
+    }
+  };
+
+  const mergeFields = (
+    extracted: { properties: Record<string, IJsonSchema>; required: string[] } | undefined,
+  ) => {
+    if (!extracted) {
+      return;
+    }
+    foundObject = true;
+    for (const [propName, propSchema] of Object.entries(extracted.properties)) {
+      mergeProperty(propName, propSchema);
+    }
+    for (const key of extracted.required) {
+      required.add(key);
+    }
+  };
+
+  if (isObjectSchema(schema)) {
+    foundObject = true;
+    if (schema.properties) {
+      for (const [propName, propSchema] of Object.entries(schema.properties)) {
+        mergeProperty(propName, propSchema as IJsonSchema);
+      }
+    }
+    if (Array.isArray(schema.required)) {
+      for (const key of schema.required) {
+        required.add(key);
+      }
+    }
+  }
+
+  if (Array.isArray(schema.allOf)) {
+    for (const member of schema.allOf) {
+      if (typeof member !== 'object' || member == null) {
+        continue;
+      }
+      mergeFields(collectObjectBodyFields(member as IJsonSchema, nextAncestors));
+    }
+  }
+
+  const unwrappedBranch = extractSingleNonNullAnyOfBranch(schema);
+  if (unwrappedBranch) {
+    mergeFields(collectObjectBodyFields(unwrappedBranch, nextAncestors));
+  }
+
+  return foundObject ? { properties, required: Array.from(required) } : undefined;
+};
+
 export const parseOpenApi = (
   paths: OpenAPIV3_1.PathsObject | OpenAPIV3.PathsObject | OpenAPIV2.PathsObject,
 ): ParsedTool[] => {
   const tools: ParsedTool[] = [];
-
-  Object.entries(paths).forEach(([path, value]) => {
+  const takenNames = new Set<string>();
+  const pathEntries = Object.entries(paths).flatMap(([path, value]) => {
     if (!value) {
-      return;
+      return [];
+    }
+    const operations = Object.entries(value).filter(
+      (entry): entry is [string, OpenAPIV3.OperationObject] => isOperation(entry[0], entry[1]),
+    );
+    for (const [, operation] of operations) {
+      if (operation.operationId !== undefined) {
+        takenNames.add(operation.operationId);
+      }
+    }
+    return [{ path, value, operations }];
+  });
+
+  pathEntries.forEach(({ path, value, operations }) => {
+    const fallbackCounts = new Map<string, number>();
+    for (const [method, operation] of operations) {
+      if (operation.operationId == null) {
+        const baseName = deriveToolName(method, path);
+        fallbackCounts.set(baseName, (fallbackCounts.get(baseName) ?? 0) + 1);
+      }
     }
 
-    Object.entries(value).forEach(([method, operation]) => {
-      if (!isOperation(method, operation)) {
-        return;
-      }
-
+    operations.forEach(([method, operation]) => {
       const inputSchema: IJsonSchema = {
         type: 'object',
         properties: {},
@@ -128,20 +259,23 @@ export const parseOpenApi = (
             );
 
             // A request body marked `nullable: true` is rewritten by
-            // convertOpenApiSchemaToJsonSchema to `type: ['object', 'null']`, so a strict
-            // `=== 'object'` check would skip it and emit a parameterless tool (e.g. v2's
-            // promptAgent). Accept an object type whether scalar or in a nullable union.
-            const isObjectBody = Array.isArray(bodySchema.type)
-              ? bodySchema.type.includes('object')
-              : bodySchema.type === 'object';
+            // convertOpenApiSchemaToJsonSchema to `type: ['object', 'null']` (or
+            // `anyOf: [objectSchema, { type: 'null' }]` when combined with `allOf`).
+            // Resolve object fields through nullable wrappers and retained `allOf`
+            // compositions after discarding unsatisfiable branches, while leaving
+            // genuine multi-object `anyOf` unions untouched.
+            const resolvedObjectBody = collectObjectBodyFields(bodySchema);
 
-            if (isObjectBody && bodySchema.properties) {
-              for (const [name, propSchema] of Object.entries(bodySchema.properties)) {
+            if (resolvedObjectBody) {
+              for (const [name, propSchema] of Object.entries(resolvedObjectBody.properties)) {
                 inputSchema.properties![name] = propSchema;
               }
 
-              if (Array.isArray(bodySchema.required) && bodySchema.required.length > 0) {
-                const merged = new Set([...(inputSchema.required ?? []), ...bodySchema.required]);
+              if (resolvedObjectBody.required.length > 0) {
+                const merged = new Set([
+                  ...(inputSchema.required ?? []),
+                  ...resolvedObjectBody.required,
+                ]);
                 inputSchema.required = Array.from(merged);
               }
             }
@@ -173,8 +307,25 @@ export const parseOpenApi = (
         }
       }
 
+      let name = operation.operationId;
+      if (name == null) {
+        const baseName = deriveToolName(method, path);
+        const needsPrefix = (fallbackCounts.get(baseName) ?? 0) > 1 || takenNames.has(baseName);
+        if (needsPrefix) {
+          const methodName = deriveToolNameWithMethod(method, path);
+          let candidate = methodName;
+          for (let suffix = 2; takenNames.has(candidate); suffix += 1) {
+            candidate = `${methodName}${suffix}`;
+          }
+          name = candidate;
+        } else {
+          name = baseName;
+        }
+        takenNames.add(name);
+      }
+
       tools.push({
-        name: operation.operationId ?? deriveToolName(method, path),
+        name,
         method: method,
         path: path,
         description: operation.description ?? operation.summary ?? '',

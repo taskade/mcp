@@ -3,7 +3,7 @@ import { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 export type ToolCallOpenApiOperation = {
   name: string;
   path: string;
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'HEAD';
   input: Record<string, any>;
   pathParamKeys?: Array<string>;
   queryParamKeys?: Array<string>;

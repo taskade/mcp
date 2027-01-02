@@ -91,8 +91,12 @@ export const loadFailure = (shownUrl: string) =>
   'Check that the URL answers with an OpenAPI document in JSON or YAML.';
 
 /** The error that `generateMcpTools` rejects with; fails if it resolves or rejects with a non-Error. */
-export const rejection = (specPath: string, outputPath?: string) =>
-  generateMcpTools({ specPath, outputPath }).then(
+export const rejection = (
+  specPath: string,
+  outputPath?: string,
+  extraOpts: Omit<Parameters<typeof generateMcpTools>[0], 'specPath' | 'outputPath'> = {},
+) =>
+  generateMcpTools({ specPath, outputPath, ...extraOpts }).then(
     (): Error => {
       throw new Error('expected generateMcpTools to reject');
     },
