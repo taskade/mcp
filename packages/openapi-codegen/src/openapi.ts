@@ -453,17 +453,67 @@ const jsonValueMatchesTypes = (value: unknown, allowed: Set<string>): boolean =>
   }
 };
 
+const collectConjunctiveTerms = (schema: IJsonSchema, seen = new Set<object>()): IJsonSchema[] => {
+  if (!schema || typeof schema !== 'object' || seen.has(schema)) {
+    return [];
+  }
+  seen.add(schema);
+  const terms: IJsonSchema[] = [schema];
+  if (Array.isArray(schema.allOf)) {
+    for (const member of schema.allOf) {
+      if (typeof member === 'object' && member != null) {
+        terms.push(...collectConjunctiveTerms(member as IJsonSchema, seen));
+      }
+    }
+  }
+  return terms;
+};
+
 const hasIncompatibleLiteralConstraint = (
   schemas: IJsonSchema[],
-  allowed: Set<string>,
+  allowed: Set<string> | null,
 ): boolean => {
+  let allowedValues: unknown[] | null = null;
   for (const s of schemas) {
-    if (Array.isArray(s.enum) && !s.enum.some((val) => jsonValueMatchesTypes(val, allowed))) {
-      return true;
+    if (Array.isArray(s.enum)) {
+      const enumValues = s.enum;
+      if (enumValues.length === 0) {
+        return true;
+      }
+      if (allowed != null && !enumValues.some((val) => jsonValueMatchesTypes(val, allowed))) {
+        return true;
+      }
+      if (allowedValues == null) {
+        allowedValues = enumValues;
+      } else {
+        allowedValues = allowedValues.filter((val) =>
+          enumValues.some((candidate) => areJsonValuesEqual(val, candidate)),
+        );
+        if (allowedValues.length === 0) {
+          return true;
+        }
+      }
     }
-    if (s.const !== undefined && !jsonValueMatchesTypes(s.const, allowed)) {
-      return true;
+    if (s.const !== undefined) {
+      if (allowed != null && !jsonValueMatchesTypes(s.const, allowed)) {
+        return true;
+      }
+      if (allowedValues == null) {
+        allowedValues = [s.const];
+      } else {
+        allowedValues = allowedValues.filter((val) => areJsonValuesEqual(val, s.const));
+        if (allowedValues.length === 0) {
+          return true;
+        }
+      }
     }
+  }
+  if (
+    allowedValues != null &&
+    allowed != null &&
+    !allowedValues.some((val) => jsonValueMatchesTypes(val, allowed))
+  ) {
+    return true;
   }
   return false;
 };
@@ -479,26 +529,27 @@ export const isUnsatisfiableSchema = (
   nextAncestors.add(schema);
 
   if (Array.isArray(schema.allOf) && schema.allOf.length > 0) {
+    // Check flattened conjunctive type and literal conflicts before recursing into members.
+    const terms = collectConjunctiveTerms(schema, new Set(ancestors));
+    const allowed = intersectSchemaTypes(terms);
+    if (
+      (allowed != null && allowed.size === 0) ||
+      hasIncompatibleLiteralConstraint(terms, allowed)
+    ) {
+      return true;
+    }
     if (
       schema.allOf.some((member) => isUnsatisfiableSchema(member as IJsonSchema, nextAncestors))
     ) {
       return true;
     }
-    const members = [schema, ...(schema.allOf as IJsonSchema[])];
-    const allowed = intersectSchemaTypes(members);
-    if (
-      allowed != null &&
-      (allowed.size === 0 || hasIncompatibleLiteralConstraint(members, allowed))
-    ) {
-      return true;
-    }
   }
 
-  if (schema.type !== undefined) {
+  if (schema.type !== undefined || Array.isArray(schema.enum) || schema.const !== undefined) {
     const allowed = intersectSchemaTypes([schema]);
     if (
-      allowed != null &&
-      (allowed.size === 0 || hasIncompatibleLiteralConstraint([schema], allowed))
+      (allowed != null && allowed.size === 0) ||
+      hasIncompatibleLiteralConstraint([schema], allowed)
     ) {
       return true;
     }
@@ -597,15 +648,28 @@ export const normalizeAllOf = (schema: IJsonSchema, ancestors = new Set<object>(
     const hasOuterConstraints = Object.keys(outerConstraints).length > 0;
     const hasBranchSiblings = Object.keys(branchSiblings).length > 0;
     const baseMembers = hasOuterConstraints ? [outerConstraints, ...others] : others;
-    const distributed = branches.map((b) =>
-      normalizeAllOf(
-        { allOf: hasBranchSiblings ? [...baseMembers, branchSiblings, b] : [...baseMembers, b] },
-        nextAncestors,
-      ),
-    );
-    const satisfiable = distributed.filter((b) => !isUnsatisfiableSchema(b));
+    const satisfiable: IJsonSchema[] = [];
+    const rejected: IJsonSchema[] = [];
 
-    if (satisfiable.length === 1 && satisfiable.length < distributed.length) {
+    for (const b of branches) {
+      const combined: IJsonSchema = {
+        allOf: hasBranchSiblings ? [...baseMembers, branchSiblings, b] : [...baseMembers, b],
+      };
+      // Prune unsatisfiable intersections before recursing so combinations like
+      // N nullable object allOf members do not enumerate 2^N branches.
+      if (isUnsatisfiableSchema(combined, nextAncestors)) {
+        rejected.push(combined);
+        continue;
+      }
+      const normalized = normalizeAllOf(combined, nextAncestors);
+      if (isUnsatisfiableSchema(normalized, nextAncestors)) {
+        rejected.push(normalized);
+        continue;
+      }
+      satisfiable.push(normalized);
+    }
+
+    if (satisfiable.length === 1 && rejected.length > 0) {
       const sole = satisfiable[0];
       if (canSafelyMergeSingleMember(sole, outerAnnotations)) {
         return { ...sole, ...outerAnnotations };
@@ -616,7 +680,7 @@ export const normalizeAllOf = (schema: IJsonSchema, ancestors = new Set<object>(
     }
 
     const result: IJsonSchema = { ...outerAnnotations };
-    (result as any)[branchKey] = satisfiable.length > 0 ? satisfiable : distributed;
+    (result as any)[branchKey] = satisfiable.length > 0 ? satisfiable : rejected;
     return result;
   }
 

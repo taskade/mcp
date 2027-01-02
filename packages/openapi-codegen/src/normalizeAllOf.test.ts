@@ -302,4 +302,120 @@ describe('normalizeAllOf', () => {
       required: ['status'],
     });
   });
+
+  it('prunes impossible branches before recursing for N nullable object allOf members', () => {
+    const count = 16;
+    const expectedProperties: Record<string, { type: 'string' }> = {};
+    const expectedRequired: string[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const key = `p${i}`;
+      expectedProperties[key] = { type: 'string' };
+      expectedRequired.push(key);
+    }
+
+    const converted = convertOpenApiSchemaToJsonSchema({
+      allOf: Array.from({ length: count }, (_, i) => ({
+        nullable: true,
+        allOf: [
+          {
+            type: 'object',
+            properties: { [`p${i}`]: { type: 'string' } },
+            required: [`p${i}`],
+          },
+        ],
+      })),
+    } as never);
+
+    const start = performance.now();
+    const out = normalizeAllOf(converted);
+    const elapsedMs = performance.now() - start;
+
+    expect(elapsedMs).toBeLessThan(500);
+    expect(out).toEqual({
+      anyOf: [
+        {
+          type: 'object',
+          properties: expectedProperties,
+          required: expectedRequired,
+        },
+        {
+          allOf: Array.from({ length: count }, () => ({ type: 'null' })),
+        },
+      ],
+    });
+  });
+
+  it('detects disjoint enum/const and nested allOf conflicts in isUnsatisfiableSchema', () => {
+    expect(
+      isUnsatisfiableSchema({
+        allOf: [{ enum: ['a', 'b'] }, { enum: ['c', 'd'] }],
+      } as never),
+    ).toBe(true);
+    expect(
+      isUnsatisfiableSchema({
+        allOf: [{ const: 'a' }, { const: 'b' }],
+      } as never),
+    ).toBe(true);
+    expect(
+      isUnsatisfiableSchema({
+        allOf: [{ enum: ['a', 'b'] }, { const: 'b' }],
+      } as never),
+    ).toBe(false);
+    expect(
+      isUnsatisfiableSchema({
+        allOf: [{ enum: [{ a: 1, b: 2 }] }, { const: { b: 2, a: 1 } }],
+      } as never),
+    ).toBe(false);
+    expect(
+      isUnsatisfiableSchema({
+        allOf: [{ enum: [] }],
+      } as never),
+    ).toBe(true);
+    expect(
+      isUnsatisfiableSchema({
+        allOf: [
+          {
+            allOf: [
+              { enum: [{ status: 'ok' }] },
+              { type: 'object', properties: { status: { type: 'string' } } },
+            ],
+          },
+          { type: 'null' },
+        ],
+      } as never),
+    ).toBe(true);
+    expect(
+      isUnsatisfiableSchema({
+        allOf: [{ type: 'number' }, { enum: [1, 'a'] }, { enum: ['a', 2] }],
+      } as never),
+    ).toBe(true);
+    expect(
+      isUnsatisfiableSchema({
+        allOf: [{ type: 'number' }, { enum: [1, 2] }, { enum: [2, 3] }],
+      } as never),
+    ).toBe(false);
+  });
+
+  it('short-circuits when an outer type conflicts with N nullable object allOf members', () => {
+    const count = 16;
+    const converted = convertOpenApiSchemaToJsonSchema({
+      type: 'string',
+      allOf: Array.from({ length: count }, (_, i) => ({
+        nullable: true,
+        allOf: [
+          {
+            type: 'object',
+            properties: { [`p${i}`]: { type: 'string' } },
+          },
+        ],
+      })),
+    } as never);
+
+    const start = performance.now();
+    const out = normalizeAllOf(converted);
+    const elapsedMs = performance.now() - start;
+
+    expect(elapsedMs).toBeLessThan(500);
+    expect(isUnsatisfiableSchema(out)).toBe(true);
+  });
 });
